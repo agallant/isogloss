@@ -31,7 +31,12 @@ export function App() {
       map.invalidate();
     });
     // Following a shared link while the app is open changes only the fragment.
-    const follow = () => (seed.value = seedFromUrl() ?? seed.value);
+    const follow = () => {
+      const next = seedFromUrl();
+      if (next !== null) seed.value = next;
+      // The address must always name the world on show, so that it can be copied.
+      else history.replaceState(null, '', `#w=${seed.value}`);
+    };
     addEventListener('hashchange', follow);
     return () => {
       off();

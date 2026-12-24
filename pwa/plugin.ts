@@ -57,7 +57,7 @@ export function pwa(base: string): Plugin {
         const licence = readFileSync(resolve(import.meta.dirname, '../src/assets/fonts/OFL.txt'));
         this.emitFile({ type: 'asset', fileName: 'fonts-OFL.txt', source: licence });
 
-        const hash = createHash('sha256').update(json);
+        const hash = createHash('sha256').update(json).update(licence);
         const files = new Set(['manifest.webmanifest']);
         for (const [name, item] of Object.entries(bundle)) {
           files.add(name);

@@ -1,0 +1,272 @@
+import { computed, signal } from '@preact/signals';
+import {
+  type Language,
+  type Likeness,
+  type Palette,
+  type TreeNode,
+  familyTree,
+  languages,
+  likeness,
+  likenessSlices,
+  makePalette,
+  villageName,
+} from '../core/analysis.ts';
+import { NAME_SLOT } from '../core/concepts.ts';
+import {
+  STEPS,
+  STEP_YEARS,
+  type Snapshot,
+  type Wave,
+  type World,
+  planWorld,
+  simulateSteps,
+  snapshotAt,
+} from '../core/history.ts';
+
+export type Panel =
+  | { kind: 'village'; id: number }
+  | { kind: 'word'; slot: number; place?: number }
+  | { kind: 'wave'; id: number }
+  | { kind: 'words' }
+  | { kind: 'waves' }
+  | { kind: 'languages' }
+  | { kind: 'about' };
+
+const MAX_SEED = 999_999;
+export const randomSeed = () => 1 + Math.floor(Math.random() * MAX_SEED);
+
+export const seed = signal(0);
+export const world = signal<World | null>(null);
+/** 0–1 while a world's history is being worked out. */
+export const progress = signal(0);
+/** Current time in steps; fractional while playing. */
+export const time = signal(0);
+export const step = computed(() => Math.floor(time.value));
+export const year = computed(() => Math.round(time.value * STEP_YEARS));
+export const playing = signal(false);
+
+/** Open panels, the visible one last, so Back works the way people expect. */
+export const panels = signal<Panel[]>([]);
+export const panel = computed<Panel | null>(() => panels.value[panels.value.length - 1] ?? null);
+
+/** How alike villages must be to count as speaking one language. */
+export const threshold = signal(0.7);
+export const palette = signal<Palette | null>(null);
+/** Show pronunciation (IPA) as the main spelling. */
+export const ipaFirst = signal(false);
+
+// ── Panels ───────────────────────────────────────────────────────────────────────────────────
+
+const same = (a: Panel, b: Panel) => JSON.stringify(a) === JSON.stringify(b);
+
+export function open(p: Panel): void {
+  const list = panels.value;
+  if (list.length && same(list[list.length - 1]!, p)) return;
+  panels.value = [...list, p].slice(-30);
+}
+/** Swaps the visible panel without adding a step to go back through. */
+export function replace(p: Panel): void {
+  panels.value = [...panels.value.slice(0, -1), p];
+}
+/** Starts afresh from one panel, as the main buttons do. */
+export function go(p: Panel): void {
+  const now = panel.value;
+  panels.value = now && now.kind === p.kind ? [] : [p];
+}
+export const goBack = () => (panels.value = panels.value.slice(0, -1));
+export const closePanel = () => (panels.value = []);
+
+// ── Languages at a moment ────────────────────────────────────────────────────────────────────
+
+interface Moment {
+  step: number;
+  like: Likeness;
+  tree: TreeNode[];
+}
+const moments = new Map<number, Moment>();
+/** Languages change slowly, so while time runs they are worked out every two centuries. */
+const PLAY_EVERY = 8;
+const moment = computed<Moment | null>(() => {
+  const w = world.value;
+  if (!w) return null;
+  let at = step.value;
+  if (playing.value) {
+    at -= at % PLAY_EVERY;
+    // If the next moment isn't ready yet, the last one will do for another frame.
+    while (at > 0 && !moments.has(at)) at -= PLAY_EVERY;
+  }
+  let m = moments.get(at);
+  if (!m) {
+    const like = likeness(w, at);
+    m = { step: at, like, tree: familyTree(like) };
+    moments.set(at, m);
+  }
+  return m;
+});
+export const likenessNow = computed(() => moment.value?.like ?? null);
+export const treeNow = computed(() => moment.value?.tree ?? []);
+export const languagesNow = computed<Language[]>(() => {
+  const m = moment.value;
+  return m ? languages(world.value!, m.step, m.like, m.tree, threshold.value) : [];
+});
+/** For each village, the index of its language in `languagesNow`; -1 if unsettled. */
+export const languageOf = computed<Int16Array>(() => {
+  const of = new Int16Array(world.value?.chronicles.length ?? 0).fill(-1);
+  for (const l of languagesNow.value) for (const v of l.villages) of[v] = l.id;
+  return of;
+});
+
+export function speechAt(place: number): Snapshot | null {
+  const w = world.value;
+  return w ? snapshotAt(w.chronicles[place]!, step.value) : null;
+}
+export const nameOf = (place: number, at = step.value): string =>
+  world.value ? villageName(world.value, place, at) : '';
+
+/** Which villages have a wave at a step. */
+export function reachOf(wave: Wave, at: number): number[] {
+  const w = world.value;
+  if (!w) return [];
+  return w.chronicles.flatMap((c, i) =>
+    c.founded <= at &&
+    c.waves.some((x) => x.wave.id === wave.id && x.step <= at && (x.until ?? Infinity) > at)
+      ? [i]
+      : [],
+  );
+}
+
+// ── Making worlds ────────────────────────────────────────────────────────────────────────────
+
+let running = 0;
+
+/** Grows a world a few steps per frame, so the screen stays alive while it happens. */
+export function growWorld(next: number, then: { step?: number; panels?: Panel[] } = {}): void {
+  const run = ++running;
+  seed.value = next;
+  world.value = null;
+  palette.value = null;
+  playing.value = false;
+  progress.value = 0;
+  time.value = 0;
+  panels.value = [];
+  moments.clear();
+  // Let the empty chart paint before the first slice of work.
+  requestAnimationFrame(() =>
+    setTimeout(() => {
+      if (run !== running) return;
+      const steps = simulateSteps(planWorld(next));
+      const slice = () => {
+        if (run !== running) return;
+        const until = performance.now() + 30;
+        while (performance.now() < until) {
+          const r = steps.next();
+          if (!r.done) {
+            progress.value = r.value / STEPS;
+            continue;
+          }
+          palette.value = makePalette(r.value, STEPS);
+          world.value = r.value;
+          progress.value = 1;
+          panels.value = valid(then.panels ?? [], r.value);
+          if (then.step !== undefined) time.value = then.step;
+          else if (matchMedia('(prefers-reduced-motion: reduce)').matches) time.value = STEPS;
+          else play();
+          return;
+        }
+        setTimeout(slice);
+      };
+      slice();
+    }),
+  );
+}
+
+/** Works out the languages of the coming moments a little per frame, ahead of the clock. */
+function* lookAhead(w: World): Generator<void, void> {
+  for (let at = PLAY_EVERY; at <= STEPS; at += PLAY_EVERY) {
+    if (at < time.value || moments.has(at)) continue;
+    const like = yield* likenessSlices(w, at);
+    moments.set(at, { step: at, like, tree: familyTree(like) });
+  }
+}
+
+/** Steps per second: all of history in about twelve seconds. */
+const PACE = 10;
+
+let plays = 0;
+
+export function play(): void {
+  if (!world.value || playing.value) return;
+  if (time.value >= STEPS) time.value = 0;
+  playing.value = true;
+  let last = performance.now();
+  const run = running;
+  // A clock stopped and restarted within a frame must not tick twice.
+  const turn = ++plays;
+  const ahead = lookAhead(world.value);
+  const tick = (now: number) => {
+    if (!playing.value || run !== running || turn !== plays) return;
+    const until = performance.now() + 4;
+    while (performance.now() < until && !ahead.next().done);
+    time.value = Math.min(STEPS, time.value + (Math.min(100, now - last) / 1000) * PACE);
+    last = now;
+    if (time.value >= STEPS) playing.value = false;
+    else requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+export function pause(): void {
+  playing.value = false;
+  time.value = step.value;
+}
+
+// ── Links ────────────────────────────────────────────────────────────────────────────────────
+
+/** Drops panels about villages this world doesn't have. */
+const valid = (list: Panel[], w: World) =>
+  list.filter(
+    (p) =>
+      !(p.kind === 'village' && p.id >= w.chronicles.length) &&
+      !(p.kind === 'word' && (p.place ?? 0) >= w.chronicles.length),
+  );
+
+/** Reads a shared link: #w=seed&y=year&v=village or &s=word slot. */
+export function openLink(hash: string): void {
+  const q = new URLSearchParams(hash.replace(/^#/, ''));
+  const int = (key: string, max: number): number | undefined => {
+    const text = q.get(key);
+    const v = Number(text);
+    return text && Number.isInteger(v) && v >= 0 && v <= max ? v : undefined;
+  };
+  // A link that names no world leaves the one on show alone.
+  const wanted = int('w', MAX_SEED) || (world.value ? 0 : randomSeed());
+  if (!wanted) return;
+  const y = int('y', STEPS * STEP_YEARS);
+  const v = int('v', 999);
+  const s = int('s', NAME_SLOT - 1);
+  const at = y === undefined ? undefined : Math.floor(y / STEP_YEARS);
+  const list: Panel[] =
+    s !== undefined
+      ? [v === undefined ? { kind: 'word', slot: s } : { kind: 'word', slot: s, place: v }]
+      : v !== undefined
+        ? [{ kind: 'village', id: v }]
+        : [];
+  if (wanted === seed.value && world.value) {
+    if (at !== undefined) time.value = at;
+    if (list.length) panels.value = valid(list, world.value);
+    return;
+  }
+  growWorld(wanted, { step: at ?? (list.length ? STEPS : undefined), panels: list });
+}
+
+export function linkFor(): string {
+  const q = new URLSearchParams({ w: String(seed.value) });
+  const p = panel.value;
+  if (step.value !== STEPS) q.set('y', String(step.value * STEP_YEARS));
+  if (p?.kind === 'village') q.set('v', String(p.id));
+  if (p?.kind === 'word') {
+    q.set('s', String(p.slot));
+    if (p.place !== undefined) q.set('v', String(p.place));
+  }
+  return `#${q}`;
+}

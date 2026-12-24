@@ -94,6 +94,19 @@ export class MapView {
     this.invalidate();
   }
 
+  /** Brings a point into the uncovered part of the canvas, if it isn't there already. */
+  reveal([x, y]: Point): void {
+    const sx = (x - this.cx) * this.scale + this.width / 2;
+    const sy = (y - this.cy) * this.scale + this.height / 2;
+    const { top, right, bottom, left } = this.insets;
+    const m = 40;
+    if (sx > left + m && sx < this.width - right - m && sy > top + m && sy < this.height - bottom - m) {
+      return;
+    }
+    this.touched = true;
+    this.centre([x, y]);
+  }
+
   zoom(factor: number): void {
     const x = this.insets.left + (this.width - this.insets.left - this.insets.right) / 2;
     const y = this.insets.top + (this.height - this.insets.top - this.insets.bottom) / 2;

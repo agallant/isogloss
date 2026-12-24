@@ -10,8 +10,22 @@ dialect chains, loanwords and irregular plurals that nobody designed.
 
 Open it: **<https://agallant.github.io/isogloss/>**
 
-What it aims to become, and how I'll know it got there, is in [docs/VISION.md](docs/VISION.md).
-So far it charts the land.
+## What you can do
+
+- **Watch three thousand years pass.** Play or drag the timeline as villages are founded, sounds
+  change and languages split. Tap a village to read and hear how people talk there.
+- **Follow a word** back to its oldest form, through every change, loan and new meaning, and see
+  on the map where people say it differently.
+- **Walk across the island** and hear one word change from village to village.
+- **Read what they wrote.** Villages invent writing, borrow it, wear the letters down and keep
+  spelling words the way their ancestors said them.
+- **Solve puzzles**: find where a stranger is from, work out a lost word, read an old stone. There
+  is a new expedition every day, the same for everybody.
+- **Ask what if.** Raise mountains, cut a strait or build a road in any year, and compare what
+  came of it with what would have happened.
+- **Keep worlds** with notes, share them as links, and save everything to a file.
+
+The goals it was built to, with how each is checked, are in [docs/VISION.md](docs/VISION.md).
 
 ## Install it
 
@@ -40,6 +54,9 @@ npm run preview    # serves dist/, to try installing and offline use
 | Path | What's there |
 | --- | --- |
 | `src/core/` | The world itself: pure TypeScript with no DOM, replayed exactly from a seed |
+| `src/core/laws.ts` | The sound laws, each with an example and where it happened in real languages |
+| `src/core/history.ts` | The simulation: settlement, contact, sound change, loans, new words |
+| `src/core/voice.ts` | The speech synthesiser, which builds every sound from formants |
 | `src/ui/` | The chart (canvas) and the controls (Preact) |
 | `pwa/` | A small Vite plugin that writes the manifest and the service worker |
 | `tests/` | Vitest, run headless |

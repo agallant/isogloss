@@ -16,6 +16,15 @@ export function Spell({ word, both = false }: { word: Word; both?: boolean }) {
   );
 }
 
+export function Section({ title, children }: { title: string; children: ComponentChildren }) {
+  return (
+    <section class="section">
+      <h3>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
 /** Says something aloud; tapped again, it stops. */
 export function Hear({ id, lines, what }: { id: string; lines: Line[]; what: string }) {
   const on = lineOf(id) >= 0;

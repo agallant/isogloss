@@ -2,6 +2,7 @@ import { effect, useSignal } from '@preact/signals';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { SLOTS } from '../core/concepts.ts';
 import { STEPS, STEP_YEARS } from '../core/history.ts';
+import { firstLetter } from '../core/writing.ts';
 import type { Point } from '../core/terrain.ts';
 import { PanelBody, panelTitle } from './Panels.tsx';
 import { finishWalk, pen, walkScene } from './Walk.tsx';
@@ -13,10 +14,10 @@ import {
   drawing,
   go,
   goBack,
-  growWorld,
   ipaFirst,
   languageOf,
   languagesNow,
+  literacy,
   linkFor,
   open,
   openLink,
@@ -27,12 +28,12 @@ import {
   play,
   playing,
   progress,
-  randomSeed,
   replace,
   seed,
   step,
   time,
   world,
+  writingAt,
 } from './store.ts';
 import { hush } from './sound.ts';
 import { chartTheme, isDark } from './theme.ts';
@@ -44,11 +45,20 @@ function lensFor(p: Panel | null): Lens {
     const wave = world.value?.waves.find((w) => w.id === p.id);
     if (wave) return { kind: 'wave', wave };
   }
+  if (p?.kind === 'writing' && literacy.value) {
+    const script = p.script ?? 0;
+    const letter = p.letter ?? firstLetter(literacy.value.scripts[script]!);
+    return { kind: 'writing', literacy: literacy.value, script, letter };
+  }
   return { kind: 'speech', languages: languagesNow.value, languageOf: languageOf.value };
 }
 
 const selectedPlace = (p: Panel | null): number | null =>
-  p?.kind === 'village' ? p.id : p?.kind === 'word' ? (p.place ?? null) : null;
+  p?.kind === 'village'
+    ? p.id
+    : p?.kind === 'word' || p?.kind === 'writing'
+      ? (p.place ?? null)
+      : null;
 
 export function App() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -108,6 +118,10 @@ export function App() {
       const p = panel.peek();
       // While a word is on the map, tapping compares villages instead of leaving the word.
       if (p?.kind === 'word') replace({ ...p, place: hit });
+      else if (p?.kind === 'writing') {
+        const script = writingAt(hit)?.script ?? p.script;
+        replace({ kind: 'writing', script, letter: script === (p.script ?? 0) ? p.letter : undefined, place: hit });
+      }
       else open({ kind: 'village', id: hit });
     };
 
@@ -145,7 +159,7 @@ export function App() {
       effect(() => {
         // Everything the picture depends on.
         void [world.value, time.value, languagesNow.value, ipaFirst.value, panel.value];
-        void [walkScene(), drawing.value];
+        void [walkScene(), drawing.value, literacy.value];
         map.background = chartTheme.value.sea;
         map.invalidate();
       }),
@@ -196,8 +210,8 @@ export function App() {
         </p>
       </header>
       <nav class="corner" aria-label="App">
-        <button type="button" class="btn" onClick={() => go({ kind: 'about' })}>
-          About
+        <button type="button" class="btn" disabled={!w} onClick={() => go({ kind: 'world' })}>
+          World
         </button>
       </nav>
 
@@ -234,6 +248,7 @@ export function App() {
               ['Words', { kind: 'words' }],
               ['Changes', { kind: 'waves' }],
               ['Languages', { kind: 'languages' }],
+              ['Writing', { kind: 'writing' }],
             ] as [string, Panel][]
           ).map(([label, to]) => (
             <button
@@ -246,9 +261,6 @@ export function App() {
               {label}
             </button>
           ))}
-          <button type="button" disabled={!w} onClick={() => growWorld(randomSeed())}>
-            New world
-          </button>
         </nav>
       </footer>
 
@@ -266,7 +278,7 @@ export function App() {
 
 function ScrollBody({ panel: p }: { panel: Panel }) {
   const box = useRef<HTMLDivElement>(null);
-  const id = p.kind === 'word' ? `word${p.slot}` : p.kind === 'walk' ? 'walk' : JSON.stringify(p);
+  const id = p.kind === 'word' ? `word${p.slot}` : p.kind === 'walk' || p.kind === 'writing' ? p.kind : JSON.stringify(p);
   useEffect(() => box.current?.scrollTo(0, 0), [id]);
   return (
     <div ref={box} class="panel-body" tabIndex={0} role="region" aria-label={panelTitle(p)}>
@@ -282,7 +294,9 @@ function mapLabel(p: Panel | null): string {
       ? `how people say ${SLOTS[p.slot]!.gloss}`
       : p?.kind === 'wave'
         ? `how far “${panelTitle(p)}” has spread`
-        : 'what people speak';
+        : p?.kind === 'writing'
+          ? 'how people write'
+          : 'what people speak';
   return `Map of world ${seed.value} showing ${what}. Arrow keys pan, plus and minus zoom.`;
 }
 

@@ -1,5 +1,4 @@
 import { useSignal } from '@preact/signals';
-import type { ComponentChildren } from 'preact';
 import { type TreeNode, isJoin } from '../core/analysis.ts';
 import { CONCEPTS, NAME_SLOT, SLOTS, slotOf } from '../core/concepts.ts';
 import {
@@ -17,12 +16,14 @@ import { makePhrase, say } from '../core/phrases.ts';
 import type { Setting } from '../core/places.ts';
 import { hash } from '../core/rng.ts';
 import { Trace } from './Trace.tsx';
+import { VillageWriting, WordWriting, Written, WritingPanel } from './Writing.tsx';
 import { WalkPanel, startWalk } from './Walk.tsx';
-import { Hear, LinkButton, Spell, isBorrowed } from './Word.tsx';
+import { Hear, LinkButton, Section, Spell, isBorrowed } from './Word.tsx';
 import { rankKinds } from './atlas.ts';
 import { kindColour, speechColour } from './colour.ts';
 import {
   type Panel,
+  growWorld,
   ipaFirst,
   languageOf,
   languagesNow,
@@ -30,6 +31,7 @@ import {
   nameOf,
   open,
   palette,
+  randomSeed,
   reachOf,
   replace,
   seed,
@@ -40,15 +42,6 @@ import {
   world,
 } from './store.ts';
 import { isDark } from './theme.ts';
-
-export function Section({ title, children }: { title: string; children: ComponentChildren }) {
-  return (
-    <section class="section">
-      <h3>{title}</h3>
-      {children}
-    </section>
-  );
-}
 
 export function Swatch({ colour }: { colour: string }) {
   return <span class="swatch" style={{ background: colour }} aria-hidden="true" />;
@@ -158,6 +151,7 @@ export function VillagePanel({ id }: { id: number }) {
                   what={`“${p.english}”`}
                 />
               </div>
+              <Written place={id} slots={said.map((x) => x.slot)} />
               <p>{p.english}</p>
             </div>
           );
@@ -173,6 +167,8 @@ export function VillagePanel({ id }: { id: number }) {
           {all.value ? 'Show fewer words' : `Show all ${CONCEPTS.length} words`}
         </button>
       </Section>
+
+      <VillageWriting id={id} />
 
       {odd.length > 0 && (
         <Section title="Irregular words">
@@ -284,6 +280,7 @@ export function WordPanel({ slot, place }: { slot: number; place?: number }) {
         ) : (
           <p>No one lives there yet.</p>
         )}
+        {here && <WordWriting place={home} slot={slot} />}
         <p class="fine">Tap another village to see its word instead.</p>
         <button type="button" class="btn" onClick={() => startWalk(slot)}>
           Walk across the island with it
@@ -585,11 +582,18 @@ function Tree({ root, protoName }: { root: TreeNode; protoName: string }) {
   );
 }
 
-// ── About ────────────────────────────────────────────────────────────────────────────────────
+// ── World ────────────────────────────────────────────────────────────────────────────────────
 
-export function AboutPanel() {
+export function WorldPanel() {
   return (
     <>
+      <p>
+        This is world {seed.value}. The same number always grows the same island, languages and all.
+      </p>
+      <button type="button" class="btn primary" onClick={() => growWorld(randomSeed())}>
+        Grow a new world
+      </button>
+      <Section title="About Isogloss">
       <p>
         An <em>isogloss</em> is a line on a map: on one side people say a word one way, on the other
         side another way.
@@ -601,6 +605,7 @@ export function AboutPanel() {
         drawn by hand: the borders, the irregular plurals and the origin of every word come out of
         that history.
       </p>
+      </Section>
       <label class="check">
         <input
           type="checkbox"
@@ -610,7 +615,7 @@ export function AboutPanel() {
         <span>Write words in the phonetic alphabet</span>
       </label>
       <p class="fine">
-        Everything runs on this device. World {seed.value}. Build {__BUILD_LABEL__},{' '}
+        Everything runs on this device. Build {__BUILD_LABEL__},{' '}
         {__BUILD_SHA__.slice(0, 7)}.
       </p>
     </>
@@ -633,8 +638,10 @@ export function panelTitle(p: Panel): string {
       return 'Changes';
     case 'languages':
       return 'Languages';
-    case 'about':
-      return 'About Isogloss';
+    case 'writing':
+      return 'Writing';
+    case 'world':
+      return 'World';
   }
 }
 
@@ -654,7 +661,9 @@ export function PanelBody({ panel: p }: { panel: Panel }) {
       return <WavesPanel />;
     case 'languages':
       return <LanguagesPanel />;
-    case 'about':
-      return <AboutPanel />;
+    case 'writing':
+      return <WritingPanel script={p.script} letter={p.letter} place={p.place} />;
+    case 'world':
+      return <WorldPanel />;
   }
 }

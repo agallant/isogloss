@@ -1,0 +1,96 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { type Edit, decodeEdits, divergence, encodeEdits, tidyLine, withEdits } from '../src/core/edits.ts';
+import { type Form, STEPS, type World, lineage, planWorld, simulate, snapshotAt } from '../src/core/history.ts';
+import type { Point } from '../src/core/terrain.ts';
+import { growWriting } from '../src/core/writing.ts';
+
+const plan = planWorld(77);
+const AT = 40;
+// Straight across the middle, from sea to sea.
+const across: Point[] = [[0, 620], [1000, 640]];
+const north = (v: number) => plan.places.villages[v]!.y < 620;
+let was: World;
+const now = {} as Record<Edit['kind'], World>;
+beforeAll(() => {
+  was = simulate(plan);
+  for (const kind of ['ridge', 'strait', 'road'] as const) {
+    now[kind] = simulate(withEdits(plan, [{ kind, step: AT, line: across }]));
+  }
+});
+
+const story = (f: Form) => lineage(f).map((x) => `${x.step}/${x.place}/${x.how}/${x.word.key}`).join();
+
+describe('changing the land', () => {
+  it('leaves everything before the change exactly as it was', () => {
+    for (const w of Object.values(now)) {
+      w.chronicles.forEach((c, v) => {
+        for (const step of [0, 20, AT - 1]) {
+          const [a, b] = [snapshotAt(was.chronicles[v]!, step), snapshotAt(c, step)];
+          expect(b === null).toBe(a === null);
+          b?.forms.forEach((f, i) => expect(story(f)).toBe(story(a!.forms[i]!)));
+        }
+      });
+      const early = (x: World) =>
+        growWriting(x).scribes.map((s) => s?.pages.filter((p) => p.step < AT).length ?? 0);
+      expect(early(w)).toEqual(early(was));
+    }
+  });
+
+  it('changes history afterwards, more the longer it lasts', () => {
+    for (const w of Object.values(now)) {
+      const mean = (step: number) => divergence(was, w, AT, step).reduce((a, b) => a + b, 0) / w.chronicles.length;
+      expect(mean(AT - 1)).toBe(0);
+      expect(mean(STEPS)).toBeGreaterThan(0.02);
+      expect(mean(STEPS)).toBeGreaterThan(mean(AT + 10));
+    }
+  });
+
+  it('parts people with mountains and more with water, and joins them with roads', () => {
+    const between = (w: World) =>
+      w.contacts.reduce(
+        (sum, list, v) => sum + list.reduce((s, c) => s + (north(v) !== north(c.to) ? c.weight : 0), 0),
+        0,
+      );
+    expect(between(now.ridge)).toBeLessThan(between(was) * 0.5);
+    expect(between(now.strait)).toBeLessThan(between(now.ridge));
+    // Fewer changes make it over.
+    const shared = (w: World) => {
+      const sides = new Map<number, Set<boolean>>();
+      w.chronicles.forEach((c, v) =>
+        c.waves.forEach((x) => {
+          if (x.wave.step >= AT) sides.set(x.wave.id, (sides.get(x.wave.id) ?? new Set()).add(north(v)));
+        }),
+      );
+      const all = [...sides.values()];
+      return all.filter((s) => s.size === 2).length / all.length;
+    };
+    expect(shared(now.strait)).toBeLessThan(shared(was) * 0.6);
+    const weight = (w: World) => w.contacts.flat().reduce((s, c) => s + c.weight, 0);
+    expect(weight(now.road)).toBeGreaterThan(weight(was));
+  });
+});
+
+describe('changes in links', () => {
+  it('come back as they went in', () => {
+    const edits: Edit[] = [
+      { kind: 'ridge', step: 40, line: across },
+      { kind: 'road', step: 90, line: [[10, 20], [30, 45], [500, 1200]] },
+    ];
+    expect(decodeEdits(encodeEdits(edits))).toEqual(edits);
+    expect(encodeEdits(edits)).toBe(encodeURIComponent(encodeEdits(edits)));
+  });
+
+  it('are dropped when they make no sense', () => {
+    for (const bad of ['', 'x40_1.2_3.4', 'r40_1.2', 'r999_1.2_3.4', 'r40_1.2_3', 'r40_-1.2_9999.4', 'r40_a.b_c.d']) {
+      expect(decodeEdits(bad)).toEqual([]);
+    }
+  });
+
+  it('keep a drawn line short enough to share', () => {
+    const wobbly = Array.from({ length: 300 }, (_, i): Point => [i * 4 - 50, 600 + Math.sin(i / 9) * 40]);
+    const line = tidyLine(wobbly);
+    expect(line.length).toBeLessThanOrEqual(14);
+    expect(line[0]).toEqual([0, 600]);
+    expect(decodeEdits(encodeEdits([{ kind: 'strait', step: 30, line }]))).toHaveLength(1);
+  });
+});

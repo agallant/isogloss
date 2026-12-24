@@ -27,6 +27,7 @@ import type { Scene } from './atlas.ts';
 import { dayOf, keep, saved, streak } from './saves.ts';
 import {
   type Panel,
+  edits,
   go,
   growWorld,
   languagesNow,
@@ -39,6 +40,7 @@ import {
   seed,
   time,
   world,
+  worldLink,
 } from './store.ts';
 
 export const PUZZLE_NAME: Record<PuzzleKind, string> = {
@@ -53,7 +55,7 @@ const ABOUT: Record<PuzzleKind, string> = {
 };
 
 type At = Extract<Panel, { kind: 'puzzle' }>;
-export const puzzleKey = (p: At) => `${seed.value}/${p.type}/${p.n}/${p.day ?? ''}`;
+export const puzzleKey = (p: At) => `${worldLink()}/${p.type}/${p.n}/${p.day ?? ''}`;
 
 interface Game {
   puzzle: Puzzle;
@@ -470,7 +472,8 @@ export function PuzzlePanel({ at }: { at: At }) {
 
 function start(type: PuzzleKind, day?: string): void {
   const to: Panel = { kind: 'puzzle', type, n: day ? 0 : 1 + (Date.now() % 999_999), day };
-  if (day && seed.value !== dailySeed(day)) {
+  // Everyone gets the same puzzles, so an island whose land was changed won’t do.
+  if (day && (seed.value !== dailySeed(day) || edits.value.length > 0)) {
     growWorld(dailySeed(day), { step: STEPS, panels: [{ kind: 'puzzles' }, to] });
     return;
   }

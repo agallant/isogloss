@@ -11,7 +11,7 @@ vi.stubGlobal('localStorage', {
 });
 let tell: (e: { key: string | null; newValue: string | null }) => void = () => {};
 vi.stubGlobal('addEventListener', (_: string, hear: typeof tell) => (tell = hear));
-const { dayOf, keep, parseSaved, saved, streak } = await import('../src/ui/saves.ts');
+const { dayOf, keep, merge, parseSaved, saved, streak } = await import('../src/ui/saves.ts');
 
 describe('saved progress', () => {
   it('survives a round trip', () => {
@@ -91,6 +91,36 @@ describe('saved progress', () => {
       finish('2026-12-29');
       expect(Object.keys(parseSaved(stored).days)).toEqual(['2026-12-29']);
     }
+  });
+
+  it('keeps worlds and notes, and only links that belong to the app', () => {
+    const s = parseSaved(
+      JSON.stringify({
+        worlds: [
+          { link: '#w=42&e=r40_1.2_3.4', title: 'Mine', note: 'Look at the plurals' },
+          { link: 'javascript:alert(1)', title: 'No' },
+          { link: '#w=42&e=r40_1.2_3.4', title: 'Twice' },
+          7,
+        ],
+        last: 'https://example.com',
+        ipa: true,
+      }),
+    );
+    expect(s.worlds).toEqual([{ link: '#w=42&e=r40_1.2_3.4', title: 'Mine', note: 'Look at the plurals' }]);
+    expect(s.last).toBe('');
+    expect(s.ipa).toBe(true);
+    expect(parseSaved(JSON.stringify(s))).toEqual(s);
+  });
+
+  it('loads a copy without losing what is here', () => {
+    const world = (link: string, note: string) => ({ link, title: link, note });
+    const mine = { ...parseSaved(null), days: { '2026-12-24': [1, null, null] }, worlds: [world('#w=1', 'a'), world('#w=2', '')] };
+    const other = { ...parseSaved(null), days: { '2026-12-24': [3, 2, null], '2026-12-01': [0, 0, 0] }, worlds: [world('#w=1', 'b'), world('#w=3', 'c')] };
+    const both = merge(mine, other);
+    expect(both.days).toEqual({ '2026-12-24': [1, 2, null], '2026-12-01': [0, 0, 0] });
+    expect(both.worlds.map((x) => [x.link, x.note])).toEqual([['#w=1', 'a\nb'], ['#w=2', ''], ['#w=3', 'c']]);
+    // Loading the same copy twice changes nothing more.
+    expect(merge(both, other)).toEqual(both);
   });
 
   it('counts days in a row, forgiving today until it is over', () => {

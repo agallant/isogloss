@@ -6,6 +6,7 @@ import {
   STEP_YEARS,
   type Wave,
   consonantsAndVowels,
+  contactsAt,
   formAt,
   irregulars,
   snapshotAt,
@@ -18,21 +19,21 @@ import { hash } from '../core/rng.ts';
 import { Trace } from './Trace.tsx';
 import { VillageWriting, WordWriting, Written, WritingPanel } from './Writing.tsx';
 import { PUZZLE_NAME, PuzzlePanel, PuzzlesPanel, puzzleKey } from './Puzzles.tsx';
+import { LawsPanel } from './Laws.tsx';
+import { WorldPanel } from './World.tsx';
+import { WhatIfPanel } from './WhatIf.tsx';
 import { WalkPanel, startWalk } from './Walk.tsx';
 import { Hear, LinkButton, Section, Spell, isBorrowed } from './Word.tsx';
 import { rankKinds } from './atlas.ts';
 import { kindColour, speechColour } from './colour.ts';
 import {
   type Panel,
-  growWorld,
-  ipaFirst,
   languageOf,
   languagesNow,
   likenessNow,
   nameOf,
   open,
   palette,
-  randomSeed,
   reachOf,
   replace,
   seed,
@@ -82,7 +83,7 @@ export function VillagePanel({ id }: { id: number }) {
   const lang = languagesNow.value[languageOf.value[id]!];
   const founders = c.parent >= 0 ? nameOf(c.parent, c.founded) : null;
   const like = likenessNow.value!;
-  const neighbours = w.contacts[id]!.filter((n) => w.chronicles[n.to]!.founded <= step.value).sort(
+  const neighbours = contactsAt(w, step.value)[id]!.filter((n) => w.chronicles[n.to]!.founded <= step.value).sort(
     (a, b) => (like.at[id * like.n + b.to]! || 0) - (like.at[id * like.n + a.to]! || 0),
   );
   const slots = all.value ? CONCEPTS.map((_, i) => i) : COMMON.map(slotOf);
@@ -460,6 +461,9 @@ export function WavesPanel() {
           Widest first
         </button>
       </div>
+      <button type="button" class="btn" onClick={() => open({ kind: 'laws' })}>
+        Every kind of change there is
+      </button>
       {list.length === 0 && <p>Nothing has changed yet. Let some years go by.</p>}
       <ul class="rows">
         {list.map(({ wave, reach }) => (
@@ -583,45 +587,7 @@ function Tree({ root, protoName }: { root: TreeNode; protoName: string }) {
   );
 }
 
-// ── World ────────────────────────────────────────────────────────────────────────────────────
-
-export function WorldPanel() {
-  return (
-    <>
-      <p>
-        This is world {seed.value}. The same number always grows the same island, languages and all.
-      </p>
-      <button type="button" class="btn primary" onClick={() => growWorld(randomSeed())}>
-        Grow a new world
-      </button>
-      <Section title="About Isogloss">
-      <p>
-        An <em>isogloss</em> is a line on a map: on one side people say a word one way, on the other
-        side another way.
-      </p>
-      <p>
-        Here, two or three peoples who speak unrelated languages settle an island. Changes of
-        pronunciation, all of kinds known from real languages, start in one village and spread to
-        others who can still understand it. Mountains and water slow them down. Nothing on the map is
-        drawn by hand: the borders, the irregular plurals and the origin of every word come out of
-        that history.
-      </p>
-      </Section>
-      <label class="check">
-        <input
-          type="checkbox"
-          checked={ipaFirst.value}
-          onChange={(e) => (ipaFirst.value = e.currentTarget.checked)}
-        />
-        <span>Write words in the phonetic alphabet</span>
-      </label>
-      <p class="fine">
-        Everything runs on this device. Build {__BUILD_LABEL__},{' '}
-        {__BUILD_SHA__.slice(0, 7)}.
-      </p>
-    </>
-  );
-}
+// ── Which panel ─────────────────────────────────────────────────────────────────────────────
 
 export function panelTitle(p: Panel): string {
   switch (p.kind) {
@@ -645,6 +611,10 @@ export function panelTitle(p: Panel): string {
       return 'Puzzles';
     case 'puzzle':
       return PUZZLE_NAME[p.type];
+    case 'whatif':
+      return 'What if?';
+    case 'laws':
+      return 'Every kind of change';
     case 'world':
       return 'World';
   }
@@ -672,6 +642,10 @@ export function PanelBody({ panel: p }: { panel: Panel }) {
       return <PuzzlesPanel />;
     case 'puzzle':
       return <PuzzlePanel key={puzzleKey(p)} at={p} />;
+    case 'whatif':
+      return <WhatIfPanel />;
+    case 'laws':
+      return <LawsPanel />;
     case 'world':
       return <WorldPanel />;
   }

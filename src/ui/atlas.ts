@@ -1,6 +1,7 @@
 import type { Language, Palette } from '../core/analysis.ts';
 import { wordLikeness } from '../core/analysis.ts';
 import { type Literacy, LEGIBLE, pageAt, pathOf, shapeDistance } from '../core/writing.ts';
+import type { Edit } from '../core/edits.ts';
 import { NAME_SLOT } from '../core/concepts.ts';
 import { type Wave, type World, snapshotAt } from '../core/history.ts';
 import { type Word, capitalised, toIpa, toRoman } from '../core/phon.ts';
@@ -15,6 +16,7 @@ export type Lens =
   | { kind: 'word'; slot: number }
   | { kind: 'wave'; wave: Wave }
   | { kind: 'writing'; literacy: Literacy; script: number; letter: number }
+  | { kind: 'changed'; by: readonly number[] }
   | { kind: 'plain' };
 
 export interface Scene {
@@ -26,6 +28,10 @@ export interface Scene {
   dark: boolean;
   /** Villages to mark in addition, such as the stops on a walk. */
   marked?: readonly number[];
+  /** Time is running, so speed matters more than the last bit of finish. */
+  moving?: boolean;
+  /** Changes made to the land, drawn from the time they happen. */
+  edits?: readonly Edit[];
   /** Villages to fade, as when they have been ruled out. */
   faded?: ReadonlySet<number>;
   /** A line to draw between places, as for a walk. */
@@ -136,8 +142,62 @@ export class Atlas {
     ctx.restore();
     this.relief.draw(ctx, `${theme.dark}`, (c) => drawLandDetail(c, this.chart, theme, px));
     if (scene) {
+      this.drawEdits(ctx, px, theme, scene);
       this.drawLines(ctx, px, theme, scene);
       this.drawVillages(ctx, px, theme, scene);
+    }
+  }
+
+  private drawEdits(ctx: CanvasRenderingContext2D, px: number, theme: ChartTheme, scene: Scene) {
+    for (const e of scene.edits ?? []) {
+      if (e.step > scene.time) continue;
+      const path = toPath([smoothLine(e.line)]);
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (e.kind === 'strait') {
+        ctx.clip(this.chart.coast, 'evenodd');
+        for (const [width, colour] of [
+          [22, theme.ink],
+          [18, theme.sea],
+        ] as const) {
+          ctx.lineWidth = width;
+          ctx.strokeStyle = colour;
+          ctx.stroke(path);
+        }
+      } else if (e.kind === 'road') {
+        for (const [width, colour] of [
+          [Math.max(7, 5 * px), theme.ink],
+          [Math.max(4, 2.6 * px), theme.halo],
+        ] as const) {
+          ctx.lineWidth = width;
+          ctx.strokeStyle = colour;
+          ctx.stroke(path);
+        }
+      } else {
+        ctx.clip(this.chart.coast, 'evenodd');
+        // Peaks, side by side, as old maps drew them.
+        const size = 15;
+        ctx.lineWidth = Math.max(1.6, 1.3 * px);
+        ctx.strokeStyle = theme.ink;
+        ctx.fillStyle = theme.land;
+        ctx.beginPath();
+        let left = 0;
+        e.line.forEach(([x, y], i) => {
+          const [a, b] = e.line[i - 1] ?? [x, y];
+          const run = Math.hypot(x - a, y - b);
+          for (let d = left; d < run; d += size * 1.15) {
+            const [cx, cy] = [a + ((x - a) * d) / run, b + ((y - b) * d) / run];
+            ctx.moveTo(cx - size * 0.8, cy + size * 0.5);
+            ctx.lineTo(cx, cy - size * 0.8);
+            ctx.lineTo(cx + size * 0.8, cy + size * 0.5);
+          }
+          left = run > 0 ? size * 1.15 - ((run - left) % (size * 1.15)) : left;
+        });
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
     }
   }
 
@@ -151,7 +211,8 @@ export class Atlas {
       ctx.fillStyle = colour;
       ctx.fill(this.lands[v]!);
       // Covers the hairline seams between neighbouring cells of one colour.
-      if (alpha === 1) {
+      // Costly, and too fine to notice while things move.
+      if (alpha === 1 && !scene.moving) {
         ctx.strokeStyle = colour;
         ctx.stroke(this.lands[v]!);
       }
@@ -177,6 +238,7 @@ export class Atlas {
   private tint(scene: Scene): Tinted {
     const step = Math.floor(scene.time);
     const { lens } = scene;
+    if (lens.kind === 'changed') return this.makeTint(scene, step);
     const id =
       lens.kind === 'word'
         ? lens.slot
@@ -237,6 +299,16 @@ export class Atlas {
           { path: kinds, strong: true },
         ],
       };
+    }
+
+    if (lens.kind === 'changed') {
+      const { by } = lens;
+      const settled = chronicles.map((c) => c.founded <= step);
+      const shadeFor = (d: number) => {
+        const k = Math.min(1, d / 0.6);
+        return dark ? oklch(0.3 + 0.3 * k, 0.02 + 0.14 * k, 6.05) : oklch(0.93 - 0.28 * k, 0.015 + 0.15 * k, 6.05);
+      };
+      return { fills: by.map((d, v) => (settled[v] ? shadeFor(d) : null)), lines: [] };
     }
 
     if (lens.kind === 'writing') {

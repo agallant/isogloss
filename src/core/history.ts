@@ -124,11 +124,18 @@ export interface Takeover {
   from: number;
 }
 
+export interface Era {
+  from: number;
+  contacts: Contacts;
+}
+
 export interface World {
   seed: number;
   terrain: Terrain;
   places: Places;
+  /** Who is in touch with whom today; `eras` has it for every time. */
   contacts: Contacts;
+  eras: Era[];
   protos: Proto[];
   /** First villages, one per proto-language. */
   origins: number[];
@@ -279,7 +286,7 @@ export interface Plan {
   terrain: Terrain;
   places: Places;
   /** Who is in touch with whom, and from which step that holds. The first starts at 0. */
-  eras: { from: number; contacts: Contacts }[];
+  eras: Era[];
 }
 
 export function planWorld(seed: number): Plan {
@@ -617,6 +624,12 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
       }
     }
 
+    // Those a new strait or ridge has parted start afresh if a road ever joins them again.
+    if (era > 0 && eras[era]!.from === step) {
+      const met = new Set(contacts.flatMap((list, a) => list.map((c) => pair(a, c.to))));
+      for (const key of closeness.keys()) if (!met.has(key)) closeness.delete(key);
+    }
+
     // Speech drifts slowly enough to compare every third step, but newly met neighbours, such as
     // a village just founded, are compared at once.
     contacts.forEach((list, a) => {
@@ -783,6 +796,7 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
     terrain,
     places,
     contacts: eras[eras.length - 1]!.contacts,
+    eras,
     protos,
     origins,
     chronicles,
@@ -812,6 +826,13 @@ function chooseOrigins(seed: number, villages: readonly Village[]) {
   origins[0] = farthest(origins);
   while (origins.length < count) origins.push(farthest(origins));
   return { origins, protos: origins.map((_, k) => makeProto(hash(seed, 49, k))) };
+}
+
+/** Who is in touch with whom at a step. */
+export function contactsAt(world: World, step: number): Contacts {
+  let found = world.eras[0]!;
+  for (const e of world.eras) if (e.from <= step) found = e;
+  return found.contacts;
 }
 
 /** The state of a village's language at a step, or null before it was founded. */

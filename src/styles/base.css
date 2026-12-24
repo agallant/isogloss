@@ -962,3 +962,69 @@ summary {
 .section > p + .chips {
   margin-top: 12px;
 }
+
+/* ── Notebook, what if, and the list of laws ──────────────────────────────────────────────── */
+.field textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--ink-2);
+  border-radius: 4px;
+  background: var(--sea);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+.chips .btn {
+  margin-top: 0;
+}
+.file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.file:focus-within {
+  outline: 3px solid var(--magenta);
+  outline-offset: 2px;
+}
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.twin {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+}
+.twin th {
+  padding: 0 8px 0 0;
+  font-weight: 500;
+  text-align: left;
+}
+.twin thead th {
+  color: var(--ink-2);
+  font-size: 1rem;
+}
+.twin tbody tr {
+  border-top: 1px solid var(--rule);
+}
+.twin td:last-child {
+  width: 44px;
+}
+.rows details {
+  padding-bottom: 4px;
+}
+.rows details p {
+  margin-bottom: 8px;
+}

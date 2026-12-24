@@ -5,10 +5,24 @@ export interface Saved {
   version: 1;
   /** Stars for each day’s three puzzles; null for those not finished. */
   days: Record<string, (number | null)[]>;
+  /** Worlds worth coming back to, newest first. */
+  worlds: Kept[];
+  /** Where the app was left. */
+  last: string;
+  /** Show words in the phonetic alphabet. */
+  ipa: boolean;
+}
+
+export interface Kept {
+  link: string;
+  title: string;
+  note: string;
 }
 
 const KEY = 'isogloss';
-const empty = (): Saved => ({ version: 1, days: {} });
+/** A link within the app, and nothing else. */
+const LINK = /^#w=\d{1,6}[\w=&.-]*$/;
+const empty = (): Saved => ({ version: 1, days: {}, worlds: [], last: '', ipa: false });
 
 /** Reads saved data from text, dropping whatever isn’t what it should be. */
 export function parseSaved(text: string | null): Saved {
@@ -20,7 +34,19 @@ export function parseSaved(text: string | null): Saved {
     return out;
   }
   if (typeof raw !== 'object' || raw === null) return out;
-  const { days } = raw as { days?: unknown };
+  const { days, worlds, last, ipa } = raw as Record<string, unknown>;
+  if (typeof last === 'string' && LINK.test(last)) out.last = last;
+  out.ipa = ipa === true;
+  for (const x of Array.isArray(worlds) ? (worlds as unknown[]).slice(0, 500) : []) {
+    if (typeof x !== 'object' || x === null) continue;
+    const { link, title, note } = x as Record<string, unknown>;
+    if (typeof link !== 'string' || !LINK.test(link) || out.worlds.some((o) => o.link === link)) continue;
+    out.worlds.push({
+      link,
+      title: typeof title === 'string' ? title.slice(0, 100) : link,
+      note: typeof note === 'string' ? note.slice(0, 5000) : '',
+    });
+  }
   if (typeof days === 'object' && days !== null) {
     for (const [day, stars] of Object.entries(days)) {
       if (!/^\d{4}-\d\d-\d\d$/.test(day) || !Array.isArray(stars)) continue;
@@ -31,6 +57,21 @@ export function parseSaved(text: string | null): Saved {
     }
   }
   return out;
+}
+
+/** Adds what another copy knows, without losing anything that is here. */
+export function merge(mine: Saved, other: Saved): Saved {
+  const days = { ...other.days };
+  for (const [day, stars] of Object.entries(mine.days)) {
+    days[day] = stars.map((s, i) => s ?? other.days[day]?.[i] ?? null);
+  }
+  const worlds = mine.worlds.map((x) => {
+    const twin = other.worlds.find((o) => o.link === x.link);
+    if (!twin?.note || x.note.includes(twin.note)) return x;
+    return { ...x, note: x.note ? `${x.note}\n${twin.note}` : twin.note };
+  });
+  const more = other.worlds.filter((o) => !mine.worlds.some((x) => x.link === o.link));
+  return { ...mine, days, worlds: [...worlds, ...more] };
 }
 
 function load(): Saved {

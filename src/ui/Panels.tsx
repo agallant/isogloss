@@ -17,6 +17,7 @@ import type { Setting } from '../core/places.ts';
 import { hash } from '../core/rng.ts';
 import { Trace } from './Trace.tsx';
 import { VillageWriting, WordWriting, Written, WritingPanel } from './Writing.tsx';
+import { PUZZLE_NAME, PuzzlePanel, PuzzlesPanel, puzzleKey } from './Puzzles.tsx';
 import { WalkPanel, startWalk } from './Walk.tsx';
 import { Hear, LinkButton, Section, Spell, isBorrowed } from './Word.tsx';
 import { rankKinds } from './atlas.ts';
@@ -640,6 +641,10 @@ export function panelTitle(p: Panel): string {
       return 'Languages';
     case 'writing':
       return 'Writing';
+    case 'puzzles':
+      return 'Puzzles';
+    case 'puzzle':
+      return PUZZLE_NAME[p.type];
     case 'world':
       return 'World';
   }
@@ -663,6 +668,10 @@ export function PanelBody({ panel: p }: { panel: Panel }) {
       return <LanguagesPanel />;
     case 'writing':
       return <WritingPanel script={p.script} letter={p.letter} place={p.place} />;
+    case 'puzzles':
+      return <PuzzlesPanel />;
+    case 'puzzle':
+      return <PuzzlePanel key={puzzleKey(p)} at={p} />;
     case 'world':
       return <WorldPanel />;
   }

@@ -13,6 +13,7 @@ import {
 } from '../core/analysis.ts';
 import { NAME_SLOT } from '../core/concepts.ts';
 import { type Literacy, type Page, growWritingSteps, pageAt } from '../core/writing.ts';
+import type { PuzzleKind } from '../core/puzzles.ts';
 import {
   STEPS,
   STEP_YEARS,
@@ -33,6 +34,8 @@ export type Panel =
   | { kind: 'waves' }
   | { kind: 'languages' }
   | { kind: 'writing'; script?: number; letter?: number; place?: number }
+  | { kind: 'puzzles' }
+  | { kind: 'puzzle'; type: PuzzleKind; n: number; day?: string }
   | { kind: 'world' };
 
 const MAX_SEED = 999_999;

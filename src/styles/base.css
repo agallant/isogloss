@@ -878,3 +878,77 @@ summary {
     overflow-wrap: anywhere;
   }
 }
+
+/* ── Puzzles ──────────────────────────────────────────────────────────────────────────────── */
+.stars {
+  display: inline-flex;
+  gap: 2px;
+}
+.stars path {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.stars .won path {
+  fill: var(--magenta);
+  stroke: var(--magenta);
+}
+.finished .btn {
+  margin-top: 12px;
+}
+.chip[aria-pressed='true'],
+.rows button[aria-pressed='true'] {
+  background: var(--shoal);
+}
+.panel-body > .section:first-child {
+  margin-top: 0;
+}
+.daughter {
+  min-height: 44px;
+}
+.daughter .spell {
+  flex: 1;
+}
+.laws {
+  margin: 0 0 12px;
+  padding-left: 1.4em;
+}
+.wrong {
+  margin-bottom: 12px;
+  padding-left: 12px;
+  border-left: 3px solid var(--magenta);
+}
+.choices button:disabled {
+  color: var(--ink-2);
+  text-decoration: line-through;
+}
+.stone {
+  display: grid;
+  place-items: center;
+  margin-top: 16px;
+  padding: 20px 12px;
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: 26px 34px 22px 30px;
+  background: var(--shoal);
+}
+.known li {
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 8px;
+}
+.with-sign {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.laws li,
+.laws li:last-child {
+  border: 0;
+}
+.section > p + .rows,
+.section > p + .btn,
+.section > p + .chips {
+  margin-top: 12px;
+}

@@ -290,6 +290,13 @@ export function spell(script: Script, w: Word, cache = new Map<Seg, number>()): 
   return out.length ? out : [carrier];
 }
 
+/** Which sound each letter of a word stood for when it was written down. */
+export function values(script: Script, heard: Word): [letter: number, sound: Seg][] {
+  return heard.s
+    .filter((x) => script.kind !== 'abjad' || !isV(x))
+    .map((x) => [letterFor(script, x), plain(x)]);
+}
+
 /** The letters of a spelling in ours, e.g. “knight” for something now said [nait]. */
 export function transliterate(script: Script, s: Spelling): string {
   const { kind, letters, silent } = script;

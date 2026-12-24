@@ -5,6 +5,7 @@ import { STEPS, STEP_YEARS } from '../core/history.ts';
 import { chosen } from '../core/writing.ts';
 import type { Point } from '../core/terrain.ts';
 import { PanelBody, panelTitle } from './Panels.tsx';
+import { pointAt, puzzleLens, puzzleScene } from './Puzzles.tsx';
 import { finishWalk, pen, walkScene } from './Walk.tsx';
 import { Atlas, type Lens } from './atlas.ts';
 import { MapView } from './mapview.ts';
@@ -48,6 +49,8 @@ function lensFor(p: Panel | null): Lens {
     const { script, letter } = chosen(literacy.value, p, step.value);
     return { kind: 'writing', literacy: literacy.value, script: script.id, letter };
   }
+  const asked = puzzleLens();
+  if (asked !== null) return { kind: 'word', slot: asked };
   return { kind: 'speech', languages: languagesNow.value, languageOf: languageOf.value };
 }
 
@@ -114,6 +117,7 @@ export function App() {
         ipa: ipaFirst.peek(),
         dark: isDark.peek(),
         ...walkScene(),
+        ...puzzleScene(),
       });
     };
     map.onTap = (at, px) => {
@@ -122,6 +126,7 @@ export function App() {
       const p = panel.peek();
       // While a word or a letter is on the map, tapping compares villages instead of leaving it.
       if (p?.kind === 'word' || p?.kind === 'writing') replace({ ...p, place: hit });
+      else if (p?.kind === 'puzzle') pointAt(hit);
       else open({ kind: 'village', id: hit });
     };
 
@@ -159,7 +164,7 @@ export function App() {
       effect(() => {
         // Everything the picture depends on.
         void [world.value, time.value, languagesNow.value, ipaFirst.value, panel.value];
-        void [walkScene(), drawing.value, literacy.value];
+        void [walkScene(), puzzleScene(), puzzleLens(), drawing.value, literacy.value];
         map.background = chartTheme.value.sea;
         map.invalidate();
       }),
@@ -249,6 +254,7 @@ export function App() {
               ['Changes', { kind: 'waves' }],
               ['Languages', { kind: 'languages' }],
               ['Writing', { kind: 'writing' }],
+              ['Puzzles', { kind: 'puzzles' }],
             ] as [string, Panel][]
           ).map(([label, to]) => (
             <button

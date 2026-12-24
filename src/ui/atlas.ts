@@ -26,6 +26,8 @@ export interface Scene {
   dark: boolean;
   /** Villages to mark in addition, such as the stops on a walk. */
   marked?: readonly number[];
+  /** Villages to fade, as when they have been ruled out. */
+  faded?: ReadonlySet<number>;
   /** A line to draw between places, as for a walk. */
   route?: Point[];
   hideNames?: boolean;
@@ -168,6 +170,7 @@ export class Atlas {
         if (colour) paint(v, colour, 1);
       });
     }
+    for (const v of scene.faded ?? []) paint(v, scene.dark ? 'rgb(27, 36, 41)' : 'rgb(236, 233, 224)', 0.86);
     ctx.globalAlpha = 1;
   }
 
@@ -304,7 +307,9 @@ export class Atlas {
     const step = Math.floor(scene.time);
     const { lens, selected } = scene;
     const { places, chronicles, origins } = this.world;
-    const settled = places.villages.filter((v) => chronicles[v.id]!.founded <= step);
+    const settled = places.villages.filter(
+      (v) => chronicles[v.id]!.founded <= step && !scene.faded?.has(v.id),
+    );
     const boxes: [number, number, number, number][] = [];
     const free = (x: number, y: number, w: number, h: number) =>
       boxes.every(([a, b, c, d]) => x + w < a || a + c < x || y + h < b || b + d < y);

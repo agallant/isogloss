@@ -348,6 +348,7 @@ input[type='range']::-moz-range-thumb {
 }
 .panel-body > p + p,
 .panel-body > p + label,
+.panel-body > p + .btn,
 .panel-body > label + p {
   margin-top: 12px;
 }
@@ -699,4 +700,73 @@ summary {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ── Hearing ──────────────────────────────────────────────────────────────────────────────── */
+.hear {
+  color: var(--ink-2);
+}
+.hear.on {
+  color: var(--magenta);
+}
+.with-hear {
+  display: flex;
+  align-items: center;
+}
+.with-hear > button:first-child {
+  flex: 1;
+}
+.rows .link {
+  display: inline;
+  width: auto;
+  min-height: 0;
+  padding: 2px 0;
+}
+.rows .hear {
+  display: grid;
+  align-items: center;
+  width: 44px;
+  padding: 0;
+}
+.lead.with-hear {
+  gap: 4px;
+}
+.gloss .hear {
+  align-self: center;
+}
+.hear-all {
+  margin-bottom: 12px;
+}
+.trace li {
+  grid-template-columns: 2.9rem 1fr 44px;
+}
+.trace .year,
+.trace .now {
+  align-self: center;
+}
+.trace li::before {
+  top: 22px;
+  bottom: -22px;
+}
+.trace li::after {
+  top: 18px;
+}
+.trace .why {
+  grid-column: 2 / -1;
+}
+.said .now,
+.walk .said .spell {
+  color: var(--magenta);
+}
+.border {
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--magenta);
+  color: var(--ink-2);
+  font-size: 1rem;
+}
+.border.strong {
+  border-bottom: 3px solid var(--magenta);
+}
+.walk {
+  margin-top: 16px;
 }

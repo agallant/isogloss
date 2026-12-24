@@ -24,6 +24,8 @@ export interface Scene {
   dark: boolean;
   /** Villages to mark in addition, such as the stops on a walk. */
   marked?: readonly number[];
+  /** A line to draw between places, as for a walk. */
+  route?: Point[];
   hideNames?: boolean;
 }
 
@@ -315,7 +317,19 @@ export class Atlas {
       ctx.strokeStyle = theme.magenta;
       ctx.stroke();
     };
-    for (const id of scene.marked ?? []) ring(id, 7, 2);
+    const { route } = scene;
+    if (route && route.length > 1) {
+      ctx.beginPath();
+      route.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 6 * px;
+      ctx.strokeStyle = theme.halo;
+      ctx.stroke();
+      ctx.lineWidth = 2.6 * px;
+      ctx.strokeStyle = theme.ink;
+      ctx.stroke();
+    }
+    for (const id of scene.marked ?? []) ring(id, 5, 1.6);
     if (selected !== null && chronicles[selected]!.founded <= step) ring(selected, 11, 3);
     if (scene.hideNames) return;
 

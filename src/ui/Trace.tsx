@@ -2,7 +2,8 @@ import type { ComponentChildren } from 'preact';
 import { SLOTS } from '../core/concepts.ts';
 import { type Form, How, STEP_YEARS, lineage } from '../core/history.ts';
 import { toRoman } from '../core/phon.ts';
-import { LinkButton, Spell } from './Word.tsx';
+import { Hear, LinkButton, Spell } from './Word.tsx';
+import { lineOf, talk } from './sound.ts';
 import { nameOf, open } from './store.ts';
 
 const gloss = (slot: number) => `‘${SLOTS[slot]!.gloss}’`;
@@ -67,11 +68,11 @@ function explain(f: Form, home: number): ComponentChildren {
   }
 }
 
-/** Every step from a word's first form to the one in use, oldest first. */
-export function Trace({ form, home, depth = 0 }: { form: Form; home: number; depth?: number }) {
+/** The steps worth showing in a word's history, oldest first. */
+function stages(form: Form): Form[] {
   const whole = lineage(form);
   // A word handed on unchanged needs only the last hand-over; one adapted on the way is kept.
-  const line = whole.filter((f, i) => {
+  return whole.filter((f, i) => {
     const next = whole[i + 1];
     return !(
       f.how === How.Spread &&
@@ -80,6 +81,13 @@ export function Trace({ form, home, depth = 0 }: { form: Form; home: number; dep
       f.prev?.word.key === f.word.key
     );
   });
+}
+
+/** Every step from a word's first form to the one in use, oldest first. */
+export function Trace({ form, home, depth = 0 }: { form: Form; home: number; depth?: number }) {
+  const line = stages(form);
+  const id = `trace${depth}/${home}/${form.word.key}/${form.ety}`;
+  const said = lineOf(id);
   const { parts } = line[0]!;
   return (
     <>
@@ -95,9 +103,18 @@ export function Trace({ form, home, depth = 0 }: { form: Form; home: number; dep
           ))}
         </div>
       )}
+      {line.length > 1 && (
+        <button
+          type="button"
+          class="btn hear-all"
+          onClick={() => void talk(id, line.map((f) => ({ words: [f.word], place: home })), 320)}
+        >
+          {said >= 0 ? 'Stop' : 'Hear it change'}
+        </button>
+      )}
       <ol class="trace">
         {line.map((f, i) => (
-          <li key={i}>
+          <li key={i} class={said === i ? 'said' : ''}>
             <span class="year">{f.step * STEP_YEARS}</span>
             <span class="now">
               <Spell
@@ -107,6 +124,11 @@ export function Trace({ form, home, depth = 0 }: { form: Form; home: number; dep
                 }
               />
             </span>
+            <Hear
+              id={`${id}/${i}`}
+              lines={[{ words: [f.word], place: home }]}
+              what={toRoman(f.word)}
+            />
             <span class="why">{explain(f, home)}</span>
           </li>
         ))}

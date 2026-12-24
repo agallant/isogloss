@@ -28,6 +28,7 @@ export type Panel =
   | { kind: 'word'; slot: number; place?: number }
   | { kind: 'wave'; id: number }
   | { kind: 'words' }
+  | { kind: 'walk'; slot: number; way: number[] }
   | { kind: 'waves' }
   | { kind: 'languages' }
   | { kind: 'about' };
@@ -73,6 +74,9 @@ export function go(p: Panel): void {
   const now = panel.value;
   panels.value = now && now.kind === p.kind ? [] : [p];
 }
+/** True while a finger on the map draws a route instead of moving the map. */
+export const drawing = signal(false);
+
 export const goBack = () => (panels.value = panels.value.slice(0, -1));
 export const closePanel = () => (panels.value = []);
 

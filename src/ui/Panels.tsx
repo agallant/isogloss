@@ -12,12 +12,13 @@ import {
   snapshotAt,
   stockAt,
 } from '../core/history.ts';
-import { segIpa } from '../core/phon.ts';
+import { segIpa, toRoman } from '../core/phon.ts';
 import { makePhrase, say } from '../core/phrases.ts';
 import type { Setting } from '../core/places.ts';
 import { hash } from '../core/rng.ts';
 import { Trace } from './Trace.tsx';
-import { LinkButton, Spell, isBorrowed } from './Word.tsx';
+import { WalkPanel, startWalk } from './Walk.tsx';
+import { Hear, LinkButton, Spell, isBorrowed } from './Word.tsx';
 import { rankKinds } from './atlas.ts';
 import { kindColour, speechColour } from './colour.ts';
 import {
@@ -78,7 +79,7 @@ const COMMON = 'water fire stone mother eye hand sun night dog house bread wine'
 export function VillagePanel({ id }: { id: number }) {
   const w = world.value!;
   const all = useSignal(false);
-  const talk = useSignal(0);
+  const talkCount = useSignal(0);
   const now = speechAt(id);
   const c = w.chronicles[id]!;
   if (!now) {
@@ -101,8 +102,13 @@ export function VillagePanel({ id }: { id: number }) {
 
   return (
     <>
-      <p class="lead">
+      <p class="lead with-hear">
         <Spell word={now.forms[NAME_SLOT]!.word} both />
+        <Hear
+          id={`name${id}`}
+          lines={[{ words: [now.forms[NAME_SLOT]!.word], place: id }]}
+          what={nameOf(id)}
+        />
       </p>
       <p>
         {lang && lang.villages.length > 1 ? (
@@ -135,22 +141,28 @@ export function VillagePanel({ id }: { id: number }) {
 
       <Section title="Overheard">
         {[0, 1].map((k) => {
-          const p = makePhrase(hash(seed.value, id, talk.value, k));
+          const p = makePhrase(hash(seed.value, id, talkCount.value, k));
+          const said = say(p, now);
           return (
             <div class="phrase" key={k}>
               <div class="gloss">
-                {say(p, now).map(({ form, slot }, i) => (
+                {said.map(({ form, slot }, i) => (
                   <span key={i}>
                     <Spell word={form.word} />
                     <small>{SLOTS[slot]!.gloss.replace(/ \(.*/, '')}</small>
                   </span>
                 ))}
+                <Hear
+                  id={`phrase${id}/${talkCount.value}/${k}`}
+                  lines={[{ words: said.map((x) => x.form.word), place: id }]}
+                  what={`“${p.english}”`}
+                />
               </div>
               <p>{p.english}</p>
             </div>
           );
         })}
-        <button type="button" class="btn" onClick={() => talk.value++}>
+        <button type="button" class="btn" onClick={() => talkCount.value++}>
           Listen in again
         </button>
       </Section>
@@ -226,7 +238,7 @@ function WordRows({ place, slots }: { place: number; slots: number[] }) {
       {slots.map((slot) => {
         const form = now.forms[slot]!;
         return (
-          <li key={slot}>
+          <li key={slot} class="with-hear">
             <button type="button" onClick={() => open({ kind: 'word', slot, place })}>
               <span class="gloss-en">{SLOTS[slot]!.gloss}</span>
               <span>
@@ -234,6 +246,11 @@ function WordRows({ place, slots }: { place: number; slots: number[] }) {
                 {isBorrowed(form, How.Loan) && <em class="tag">borrowed</em>}
               </span>
             </button>
+            <Hear
+              id={`word${place}/${slot}`}
+              lines={[{ words: [form.word], place }]}
+              what={toRoman(form.word)}
+            />
           </li>
         );
       })}
@@ -268,6 +285,9 @@ export function WordPanel({ slot, place }: { slot: number; place?: number }) {
           <p>No one lives there yet.</p>
         )}
         <p class="fine">Tap another village to see its word instead.</p>
+        <button type="button" class="btn" onClick={() => startWalk(slot)}>
+          Walk across the island with it
+        </button>
       </Section>
       <Section title="Origins">
         <ul class="rows">
@@ -391,7 +411,7 @@ export function WavePanel({ id }: { id: number }) {
         <Section title="Words it changed at the start">
           <ul class="rows">
             {samples.map((slot) => (
-              <li key={slot}>
+              <li key={slot} class="with-hear">
                 <button type="button" onClick={() => open({ kind: 'word', slot, place: wave.origin })}>
                   <span class="gloss-en">{SLOTS[slot]!.gloss}</span>
                   <span>
@@ -399,6 +419,14 @@ export function WavePanel({ id }: { id: number }) {
                     <Spell word={law.run(before!.forms[slot]!.word)} />
                   </span>
                 </button>
+                <Hear
+                  id={`wave${id}/${slot}`}
+                  lines={[before!.forms[slot]!.word, law.run(before!.forms[slot]!.word)].map((x) => ({
+                    words: [x],
+                    place: wave.origin,
+                  }))}
+                  what={`${SLOTS[slot]!.gloss} before and after`}
+                />
               </li>
             ))}
           </ul>
@@ -597,6 +625,8 @@ export function panelTitle(p: Panel): string {
       return `‘${SLOTS[p.slot]!.gloss}’`;
     case 'wave':
       return world.value?.waves.find((x) => x.id === p.id)?.law?.name ?? 'Change';
+    case 'walk':
+      return `Walking with ‘${SLOTS[p.slot]!.gloss}’`;
     case 'words':
       return 'Words';
     case 'waves':
@@ -616,6 +646,8 @@ export function PanelBody({ panel: p }: { panel: Panel }) {
       return <WordPanel slot={p.slot} place={p.place} />;
     case 'wave':
       return <WavePanel id={p.id} />;
+    case 'walk':
+      return <WalkPanel slot={p.slot} way={p.way} />;
     case 'words':
       return <WordsPanel />;
     case 'waves':

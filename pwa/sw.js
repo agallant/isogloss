@@ -32,6 +32,7 @@ self.addEventListener('activate', (event) => {
 
 // The page asks for this once the person taps "Reload" on the update notice.
 self.addEventListener('message', (event) => {
+  if (event.origin !== scope.origin) return;
   if (event.data === 'activate') self.skipWaiting();
 });
 

@@ -10,7 +10,7 @@ export default defineConfig({
     __BUILD_LABEL__: JSON.stringify(process.env.BUILD_LABEL ?? 'local'),
   },
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
-  build: { target: 'es2022', assetsInlineLimit: 0 },
+  build: { outDir: process.env.BUILD_DIR || 'dist', target: 'es2022', assetsInlineLimit: 0 },
   plugins: [pwa(base)],
   test: { include: ['tests/**/*.test.ts'], testTimeout: 30_000 },
 });

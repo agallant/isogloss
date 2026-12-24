@@ -53,6 +53,9 @@ export function pwa(base: string): Plugin {
       handler(_options, bundle) {
         const json = JSON.stringify(manifest, null, 2);
         this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: json });
+        // The Open Font License asks that its text travel with the fonts.
+        const licence = readFileSync(resolve(import.meta.dirname, '../src/assets/fonts/OFL.txt'));
+        this.emitFile({ type: 'asset', fileName: 'fonts-OFL.txt', source: licence });
 
         const hash = createHash('sha256').update(json);
         const files = new Set(['manifest.webmanifest']);

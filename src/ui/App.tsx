@@ -9,12 +9,12 @@ import { updateReady } from './update.ts';
 
 const newSeed = () => 1 + Math.floor(Math.random() * 99999);
 
-function seedFromUrl(): number {
+function seedFromUrl(): number | null {
   const seed = Number(new URLSearchParams(location.hash.slice(1)).get('w'));
-  return Number.isInteger(seed) && seed > 0 && seed <= 999999 ? seed : newSeed();
+  return Number.isInteger(seed) && seed > 0 && seed <= 999999 ? seed : null;
 }
 
-const seed = signal(seedFromUrl());
+const seed = signal(seedFromUrl() ?? newSeed());
 
 export function App() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -26,9 +26,16 @@ export function App() {
     view.current = map;
     map.setInsets({ top: 76, right: 0, bottom: 84, left: 0 });
     void document.fonts?.ready.then(() => map.invalidate());
-    const off = onThemeChange(() => map.invalidate());
+    const off = onThemeChange(() => {
+      map.background = chartTheme().sea;
+      map.invalidate();
+    });
+    // Following a shared link while the app is open changes only the fragment.
+    const follow = () => (seed.value = seedFromUrl() ?? seed.value);
+    addEventListener('hashchange', follow);
     return () => {
       off();
+      removeEventListener('hashchange', follow);
       map.destroy();
     };
   }, []);
@@ -39,7 +46,6 @@ export function App() {
     history.replaceState(null, '', `#w=${seed.value}`);
     map.draw = (ctx, px) => {
       const theme = chartTheme();
-      map.background = theme.sea;
       drawSea(ctx, chart, theme, px);
       ctx.fillStyle = theme.land;
       ctx.fill(chart.coast, 'evenodd');

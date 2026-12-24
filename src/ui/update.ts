@@ -11,21 +11,25 @@ export function registerServiceWorker(): void {
     // Also fires when the very first worker takes over; only an accepted update should reload.
     if (reloading) location.reload();
   });
-  const offer = (worker: ServiceWorker) => {
-    updateReady.value = () => {
-      reloading = true;
-      worker.postMessage('activate');
-    };
-  };
   const register = async () => {
     const reg = await navigator.serviceWorker.register(`${base}sw.js`, { scope: base });
-    if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
-    reg.addEventListener('updatefound', () => {
-      const worker = reg.installing;
+    const offer = () => {
+      updateReady.value = () => {
+        // Another tab may have switched already; then this one only needs to load the new build.
+        if (!reg.waiting) return location.reload();
+        reloading = true;
+        reg.waiting.postMessage('activate');
+      };
+    };
+    const watch = (worker: ServiceWorker | null) => {
       worker?.addEventListener('statechange', () => {
-        if (worker.state === 'installed' && navigator.serviceWorker.controller) offer(worker);
+        if (worker.state === 'installed' && navigator.serviceWorker.controller) offer();
       });
-    });
+    };
+    if (reg.waiting && navigator.serviceWorker.controller) offer();
+    // An update started by another tab can be under way before this page starts listening.
+    watch(reg.installing);
+    reg.addEventListener('updatefound', () => watch(reg.installing));
     // An installed app can stay open for days, so look again whenever it comes to the front.
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') reg.update().catch(() => {});

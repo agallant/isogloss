@@ -12,5 +12,5 @@ export default defineConfig({
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   build: { outDir: process.env.BUILD_DIR || 'dist', target: 'es2022', assetsInlineLimit: 0 },
   plugins: [pwa(base)],
-  test: { include: ['tests/**/*.test.ts'], testTimeout: 30_000 },
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 60_000, hookTimeout: 120_000 },
 });

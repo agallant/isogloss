@@ -14,9 +14,12 @@ import {
   How,
   STEPS,
   type World,
+  adapt,
   formAt,
+  inventoryOf,
   lineage,
   planWorld,
+  productiveEnding,
   simulate,
   snapshotAt,
   stockAt,
@@ -149,6 +152,85 @@ describe('history', () => {
     expect(steps).toBeGreaterThan(10_000);
   });
 
+  it('makes every new word out of what its etymology says', () => {
+    const made = new Map<How, number>();
+    for (const w of worlds) {
+      const all = new Set(everyForm(w).flatMap(lineage));
+      for (const f of all) {
+        const { how, step, place, prev, word } = f;
+        if (how === How.Root || how === How.Law) continue;
+        const c = w.chronicles[place]!;
+        const [before, after] = [snapshotAt(c, step - 1), snapshotAt(c, step)!];
+        if (how === How.Compound) {
+          const [a, b] = f.parts!;
+          expect(join(a.word, b.word.s).key).toBe(word.key);
+        } else if (how === How.Shift) {
+          expect(word.key).toBe(prev!.word.key);
+        } else if (how === How.Loan && f.from === undefined) {
+          // Kept from the old language, and said with the sounds of the new one.
+          const { from } = w.takeovers.find((t) => t.place === place && t.step === step)!;
+          const { forms } = snapshotAt(w.chronicles[from]!, step)!;
+          expect(adapt(prev!.word, inventoryOf(forms.map((g) => g.word))).key).toBe(word.key);
+        } else {
+          // What the rest of the language was like shows only if nothing else changed at that step.
+          const alone =
+            after.forms.includes(f) &&
+            c.waves.filter((x) => x.step === step).length < 2 &&
+            after.forms.every((g) => g === f || g.step !== step || g.prev === f);
+          if (!alone || !before) continue;
+          if (how === How.Inflect || how === How.Level) {
+            const end = productiveEnding(before.forms, SLOTS[after.forms.indexOf(f)]!.form as 'plural' | 'past')!;
+            expect(join(prev!.word, end).key).toBe(word.key);
+          } else {
+            const known = inventoryOf(before.forms.map((g) => g.word));
+            expect(adapt(prev!.word, known).key).toBe(word.key);
+          }
+        }
+        made.set(how, (made.get(how) ?? 0) + 1);
+      }
+    }
+    for (const how of [How.Compound, How.Shift, How.Loan, How.Spread, How.Level]) {
+      expect(made.get(how) ?? 0, `kind ${how}`).toBeGreaterThan(20);
+    }
+  });
+
+  it('says foreign words with sounds of its own', () => {
+    const say = (word: string, ...own: string[]) => toIpa(adapt(parse(word), inventoryOf(own.map(parse))));
+    expect(say('ˈpʰa', 'ˈpata')).toBe('pa');
+    expect(say('ˈpʰa', 'ˈpata', 'ˈpʰi')).toBe('pʰa');
+    expect(say('ˈkʷã', 'ˈkasu')).toBe('ka');
+    expect(say('ˈpaːta', 'ˈpata')).toBe('ˈpata');
+    expect(say('ˈpaːta', 'ˈpata', 'ˈsiː')).toBe('ˈpaːta');
+  });
+
+  it('says a wave reached a village only if its word did, and never before the village was there', () => {
+    let words = 0;
+    for (const w of worlds) {
+      w.chronicles.forEach((c, place) => {
+        for (const { wave, step } of c.waves) {
+          expect(step).toBeGreaterThanOrEqual(c.founded);
+          if (wave.kind !== 'word' || step === c.founded) continue;
+          if (w.takeovers.some((t) => t.place === place && t.step === step)) continue;
+          const now = snapshotAt(c, step)!.forms[wave.slot!]!;
+          // Unless it was replaced again within the same step.
+          if (now.ety !== wave.ety && c.waves.some((o) => o.wave !== wave && o.step === step && o.wave.slot === wave.slot)) continue;
+          expect(now.ety).toBe(wave.ety);
+          words++;
+        }
+      });
+    }
+    expect(words).toBeGreaterThan(500);
+  });
+
+  it('never asks an empty village to give up its language', () => {
+    // In this world village 23 is out of reach until the very step at which it would do so.
+    const plan = planWorld(2);
+    const { contacts } = plan.eras[0]!;
+    const apart = contacts.map((list, a) => (a === 23 ? [] : list.filter((c) => c.to !== 23)));
+    const w = simulate({ ...plan, eras: [{ from: 0, contacts: apart }, { from: 45, contacts }] });
+    expect(w.chronicles[23]!.founded).toBeGreaterThan(45);
+  });
+
   it('grows loans, compounds, shifts and irregular plurals', () => {
     for (const w of worlds) {
       const seen = new Set<How>();
@@ -248,6 +330,24 @@ describe('analysis', () => {
       }
     }
     expect(close / closeN).toBeLessThan((apart / apartN) * 0.5);
+  });
+
+  it('colours a moment by what was so then, whatever happened later', () => {
+    // A palette that ends at a step must not notice that a wave was lost again after it.
+    const w = worlds[0]!;
+    const at = 60;
+    const cut: World = {
+      ...w,
+      chronicles: w.chronicles.map((c) => ({
+        ...c,
+        waves: c.waves
+          .filter((x) => x.step <= at)
+          .map((x) => ((x.until ?? 0) > at ? { wave: x.wave, step: x.step } : x)),
+      })),
+    };
+    expect(w.takeovers.some((t) => t.step > at)).toBe(true);
+    const [now, then] = [makePalette(w, at), makePalette(cut, at)];
+    w.chronicles.forEach((_, v) => expect(now.at(v, at)).toEqual(then.at(v, at)));
   });
 
   it('names languages', () => {

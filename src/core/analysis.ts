@@ -189,7 +189,7 @@ export function makePalette(world: World, endStep: number): Palette {
     if (proto >= 0) row[proto] = weights[proto]!;
     for (const { wave, step, until } of c.waves) {
       const k = waves.get(wave.id);
-      if (k !== undefined && step <= endStep && until === undefined) row[k] = weights[k]!;
+      if (k !== undefined && step <= endStep && (until ?? Infinity) > endStep) row[k] = weights[k]!;
     }
     return row;
   });

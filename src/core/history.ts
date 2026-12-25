@@ -5,6 +5,7 @@ import {
   type Word,
   isC,
   isV,
+  long,
   plain,
   segDistance,
   tidy,
@@ -88,7 +89,9 @@ export interface Wave {
   step: number;
   origin: number;
   law?: Law;
+  /** For new words, the meaning and the word (its etymology), which may later be replaced itself. */
   slot?: number;
+  ety?: number;
   syntax?: Syntax;
 }
 
@@ -105,7 +108,7 @@ export interface Chronicle {
   /** One entry for every step in which anything changed, oldest first. */
   snapshots: Snapshot[];
   /**
-   * Waves that reached the village, and when. Includes those its founders brought. `until` marks
+   * Waves that reached the village, and when; those its founders brought, when it was founded. `until` marks
    * those it lost again by giving up its language.
    */
   waves: { wave: Wave; step: number; until?: number }[];
@@ -154,7 +157,7 @@ interface State {
   /** Recent arrivals, for passing on. */
   fresh: { wave: Wave; step: number }[];
   dirty: boolean;
-  inventory: Seg[] | null;
+  inventory: Inventory | null;
 }
 
 /** Words that would sound alike or have almost nothing left invite replacement. */
@@ -168,33 +171,47 @@ function isWorn(forms: readonly Form[], slot: number): boolean {
   return same > 1;
 }
 
-function inventoryOf(forms: readonly Form[]): Seg[] {
-  const set = new Set<Seg>();
-  for (const f of forms) for (const x of f.word.s) set.add(plain(x));
-  return [...set];
+/** The sounds a language has, apart from length, and whether its consonants and vowels can be long. */
+export interface Inventory {
+  sounds: Set<Seg>;
+  longC: boolean;
+  longV: boolean;
 }
 
+export function inventoryOf(words: Iterable<Word>): Inventory {
+  const out: Inventory = { sounds: new Set(), longC: false, longV: false };
+  for (const w of words) {
+    for (const x of w.s) {
+      out.sounds.add(withLong(x, false));
+      if (long(x)) out[isV(x) ? 'longV' : 'longC'] = true;
+    }
+  }
+  return out;
+}
+const soundsIn = (forms: readonly Form[]) => inventoryOf(forms.map((f) => f.word));
+
 /** Says a foreign word with the sounds one's own language has. */
-export function adapt(w: Word, inventory: readonly Seg[]): Word {
+export function adapt(w: Word, { sounds, longC, longV }: Inventory): Word {
   const s = w.s.map((x) => {
-    if (inventory.includes(plain(x))) return x;
-    let best = plain(x);
+    const short = withLong(x, false);
+    if (sounds.has(short)) return (isV(x) ? longV : longC) ? x : short;
+    let best = short;
     let least = Infinity;
-    for (const y of inventory) {
+    for (const y of sounds) {
       if (isV(y) !== isV(x)) continue;
-      const d = segDistance(plain(x), y);
+      const d = segDistance(short, y);
       if (d < least) {
         least = d;
         best = y;
       }
     }
-    return withLong(best, false);
+    return best;
   });
   return tidy(s, w.stress);
 }
 
 /** The ending most nouns (or verbs) use, if there is a clear winner. */
-function productiveEnding(forms: readonly Form[], form: 'plural' | 'past'): Seg[] | null {
+export function productiveEnding(forms: readonly Form[], form: 'plural' | 'past'): Seg[] | null {
   const votes = new Map<string, { n: number; end: Seg[] }>();
   SLOTS.forEach((slot, i) => {
     if (slot.form !== form) return;
@@ -273,8 +290,9 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
   const setForm = (st: State, slot: number, form: Form) => {
     st.forms[slot] = form;
     st.dirty = true;
+    st.inventory = null;
   };
-  const inventory = (st: State) => (st.inventory ??= inventoryOf(st.forms));
+  const inventory = (st: State) => (st.inventory ??= soundsIn(st.forms));
 
   // ── Founding ─────────────────────────────────────────────────────────────────────────────
   const nameVillage = (v: Village, forms: readonly Form[], step: number): Form => {
@@ -309,7 +327,7 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
     const c = chronicles[v.id]!;
     c.founded = step;
     c.parent = parent;
-    c.waves = chronicles[parent]!.waves.filter((w) => w.until === undefined);
+    c.waves = chronicles[parent]!.waves.filter((w) => w.until === undefined).map(({ wave }) => ({ wave, step }));
     c.stock = [{ step, proto: stockAt(chronicles[parent]!, step) }];
   };
 
@@ -352,8 +370,6 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
       hits++;
       setForm(st, i, { word, ety: old.ety, how: How.Law, step, place, prev: old, wave });
     }
-    // Only sound laws bring in sounds: other new words are made of, or adapted to, those there.
-    if (hits > 0) st.inventory = null;
     return hits;
   };
   const hold = (place: number, wave: Wave, step: number) => {
@@ -444,7 +460,7 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
     }
     setForm(st, slot, form);
     inflect(place, slot, step);
-    start({ id: hash(seed, 2, step, place), kind: 'word', step, origin: place, slot });
+    start({ id: hash(seed, 2, step, place), kind: 'word', step, origin: place, slot, ety: form.ety });
   };
 
   /** After a word is replaced, its plural or past is built afresh with the regular ending. */
@@ -593,7 +609,8 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
           } else if (wave.kind === 'word') {
             const slot = wave.slot!;
             const theirs = other.forms[slot]!;
-            if (theirs.ety === st.forms[slot]!.ety) continue;
+            // They may have replaced the word themselves since.
+            if (theirs.ety !== wave.ety || theirs.ety === st.forms[slot]!.ety) continue;
             setForm(st, slot, {
               word: adapt(theirs.word, inventory(st)),
               ety: theirs.ety,
@@ -631,7 +648,8 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
               meant: slot,
             });
             inflect(v.id, slot, step);
-            start({ id: hash(seed, 4, step, v.id, c.to), kind: 'word', step, origin: v.id, slot });
+            const id = hash(seed, 4, step, v.id, c.to);
+            start({ id, kind: 'word', step, origin: v.id, slot, ety: theirs.ety });
           }
         }
       }
@@ -640,7 +658,7 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
     // Now and then a village gives up its language for a powerful neighbour's.
     if (step > 44) {
       for (const v of villages) {
-        if (roll(70, step, v.id) >= 0.0011) continue;
+        if (!states[v.id] || roll(70, step, v.id) >= 0.0011) continue;
         const strangers = contacts[v.id]!.filter((c) => states[c.to] && affinity(v.id, c.to) < 0.6);
         if (strangers.length === 0) continue;
         const rng = new Rng(seed, 71, step, v.id);
@@ -668,7 +686,7 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
     const st = states[place]!;
     const src = states[from]!;
     const mine = st.forms;
-    const inv = inventoryOf(src.forms);
+    const inv = soundsIn(src.forms);
     st.forms = [...src.forms];
     const keep = (slot: number) => {
       const old = mine[slot]!;
@@ -774,6 +792,6 @@ export function lineage(form: Form): Form[] {
 }
 
 export function consonantsAndVowels(forms: readonly Form[]): { consonants: Seg[]; vowels: Seg[] } {
-  const all = inventoryOf(forms);
+  const all = [...new Set(forms.flatMap((f) => f.word.s.map(plain)))];
   return { consonants: all.filter(isC), vowels: all.filter(isV) };
 }

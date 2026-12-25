@@ -73,11 +73,17 @@ export function App() {
       if (world.value) history.replaceState(null, '', linkFor());
     };
     addEventListener('hashchange', follow);
-    // Keep the address shareable, but not on every frame while time runs.
+    // Keep the address shareable, but wait for things to settle: Safari throws if it changes more
+    // than a hundred times in half a minute, which dragging the timeline easily does.
+    let settling = 0;
     const stop = effect(() => {
-      if (world.value && !playing.value) history.replaceState(null, '', linkFor());
+      clearTimeout(settling);
+      if (!world.value || playing.value) return;
+      const link = linkFor();
+      settling = window.setTimeout(() => history.replaceState(null, '', link), 200);
     });
     return () => {
+      clearTimeout(settling);
       removeEventListener('hashchange', follow);
       stop();
     };

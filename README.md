@@ -1,49 +1,57 @@
-<!--
-TEMPLATE-README: this file still describes the template, not an app.
-Claude: in the first PR that adds the app, replace this whole file with a README for the app
-(see "Bootstrapping a new repo" in CLAUDE.md), and delete this comment.
--->
+# Isogloss
 
-# Claude + CodeRabbit PWA template
+**Grow a world where languages evolve, then listen to it, map it and decipher it.**
 
-A GitHub template for TypeScript progressive web apps aimed at phones and tablets, built by
-Claude, reviewed by CodeRabbit, and deployed to GitHub Pages. No backend.
+An *isogloss* is a line on a map: on one side people say a word one way, on the other side
+another way. Isogloss grows a world where such lines appear by themselves. An invented people
+settles an island. Real, attested kinds of sound change start in one village and spread to the
+next, slowed by mountains and water. After a few thousand years you have language families,
+dialect chains, loanwords and irregular plurals that nobody designed.
 
-Claude opens every change as a pull request. CI, CodeQL, zizmor, Dependency review, a Lighthouse
-mobile audit of a live preview, and CodeRabbit's review all have to pass, and then the PR merges
-by itself and `main` deploys.
+Open it: **<https://agallant.github.io/isogloss/>**
 
-The template commits to **TypeScript** and **GitHub Pages**, nothing else: no framework, bundler,
-test runner or package manager is chosen for you. CI calls `package.json` scripts by name
-(`build`, `typecheck`, `lint`, `test`) and detects npm, pnpm, Yarn or Bun from the lockfile.
+What it aims to become, and how I'll know it got there, is in [docs/VISION.md](docs/VISION.md).
+So far it charts the land.
 
-## Start a new app from this template
+## Install it
 
-**Once:** mark this repo as a template, create a setup token and store it, and install the
-CodeRabbit and Claude GitHub Apps. About five minutes, following
-[Setting up repos](.github/setup/README.md#setting-up-repos).
+It works offline after the first visit, and everything stays on your device.
 
-**Then, for each app:** start a session at [claude.ai/code](https://claude.ai/code) on this
-template repo and ask for it, e.g. *"Create a new app repo <your-account>/space-dodge: a one-thumb
-arcade game for phones. Then develop it: …"*. Claude has the **Repo setup** workflow create and
-configure the repo (settings, merge gates, GitHub Pages, Claude app access), then builds the app
-in the same session.
+- **iPhone or iPad:** open the link in Safari, tap *Share*, then *Add to Home Screen*.
+- **Android:** open it in Chrome, then *⋮ → Add to Home screen → Install*.
+- **Computer:** in Chrome or Edge, click the install icon in the address bar.
 
-The guide also covers why settings and app access can't be baked into the template, what the
-setup token can do, and how to set up a repo without it: **[.github/setup/README.md](.github/setup/README.md)**.
+## Run it locally
 
-## What's in here
+Needs Node 24 (see `.nvmrc`; 22 also works).
 
-| Path | Purpose |
+```sh
+npm ci
+npm run dev        # http://localhost:5173
+npm test           # unit tests, no browser needed
+npm run typecheck
+npm run lint
+npm run build      # static site in dist/, with the service worker
+npm run preview    # serves dist/, to try installing and offline use
+```
+
+## How it's built
+
+| Path | What's there |
 | --- | --- |
-| [`CLAUDE.md`](CLAUDE.md) | How Claude works in the repo: PR workflow, CI contract, PWA and mobile guidance, first-run bootstrap |
-| [`.coderabbit.yaml`](.coderabbit.yaml) | CodeRabbit review settings: request changes, then approve |
-| [`.github/workflows/`](.github/workflows) | CI, CodeQL, zizmor, Dependency review, PR preview + Lighthouse, deploy; plus Repo setup, which runs only in the template |
-| [`.github/setup/`](.github/setup) | Setup script, `main` ruleset JSON, and the setup guide |
-| [`.github/actions/setup/`](.github/actions/setup) | Shared step: detect package manager, install Node and dependencies |
-| [`.github/lighthouserc.json`](.github/lighthouserc.json) | Lighthouse thresholds for the preview audit |
-| `.editorconfig`, `.gitattributes`, `.gitignore`, `.nvmrc` | Editor and Git defaults; Node version for CI |
+| `src/core/` | The world itself: pure TypeScript with no DOM, replayed exactly from a seed |
+| `src/ui/` | The chart (canvas) and the controls (Preact) |
+| `pwa/` | A small Vite plugin that writes the manifest and the service worker |
+| `tests/` | Vitest, run headless |
 
-Changes to this template go through the same PR flow once it's set up (step 5 of the one-time
-setup). There's no app here to build, so CI, CodeQL's JS/TS analysis, previews and Lighthouse
-pass without doing anything until a `package.json` exists.
+TypeScript, [Vite](https://vite.dev), [Preact](https://preactjs.com) with signals, and
+[d3-delaunay](https://github.com/d3/d3-delaunay) for the Voronoi cells. No other runtime
+dependencies.
+
+Pull requests, checks and deployment are described in
+[.github/setup/README.md](.github/setup/README.md).
+
+## Licences
+
+Code: see [LICENSE](LICENSE). The bundled fonts are renamed subsets of Gentium and Barlow Semi
+Condensed, under the [SIL Open Font License](src/assets/fonts/OFL.txt).

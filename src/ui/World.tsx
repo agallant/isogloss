@@ -93,10 +93,11 @@ export function WorldPanel() {
               type="button"
               class="btn"
               onClick={() =>
-                keepWorlds((list) => [
-                  { link, title: `Island of the ${languagesNow.value[0]?.name ?? seed.value}`, note: '' },
-                  ...list,
-                ])
+                keepWorlds((list) => {
+                  // Another tab may have kept it already, and have notes on it.
+                  if (list.some((x) => x.link === link)) return list;
+                  return [{ link, title: `Island of the ${languagesNow.value[0]?.name ?? seed.value}`, note: '' }, ...list];
+                })
               }
             >
               Keep this world

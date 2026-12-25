@@ -35,7 +35,7 @@ describe('phonology', () => {
 
   it('refuses marks that belong to the other class of sound', () => {
     for (const bad of ['aʰ', 'aʷ', 'ñ', 'ń']) expect(() => parse(bad)).toThrow('Misplaced mark');
-    expect(toIpa(parse('ãː'))).toBe(toIpa(parse('ãː')));
+    expect(toIpa(parse('a\u0303ː'))).toBe('a\u0303ː');
   });
 
   it('spells out breath along with rounding, and leaves nothing extra', () => {

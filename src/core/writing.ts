@@ -657,8 +657,21 @@ export function inscribe(script: Script, page: Page, letters: readonly number[])
     : { paths, width: n * cell, height: 122 + marked };
 }
 
-/** The first letter that stands for a sound. */
-export const firstLetter = (s: Script): number => s.letters.findIndex((l) => l.sound !== SILENT);
+/**
+ * Which script and letter to show: those of the village asked about if it can write, else those
+ * asked for, as long as they have been invented. A letter means nothing in another script.
+ */
+export function chosen(
+  l: Literacy,
+  want: { script?: number; letter?: number; place?: number },
+  step: number,
+): { script: Script; letter: number } {
+  const theirs = want.place === undefined ? undefined : pageAt(l, want.place, step)?.script;
+  const asked = l.scripts[theirs ?? want.script ?? 0];
+  const script = asked && asked.step <= step ? asked : l.scripts[0]!;
+  const first = script.letters.findIndex((x) => x.sound !== SILENT);
+  return { script, letter: script.id === want.script ? (want.letter ?? first) : first };
+}
 
 /** Whose first sound a letter was named for, as “alpha” was the ox. */
 export const letterName = (l: Letter): number | null => (l.drawn ? slotOf(l.drawn) : null);

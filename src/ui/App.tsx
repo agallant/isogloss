@@ -2,7 +2,7 @@ import { effect, useSignal } from '@preact/signals';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { SLOTS } from '../core/concepts.ts';
 import { STEPS, STEP_YEARS } from '../core/history.ts';
-import { firstLetter } from '../core/writing.ts';
+import { chosen } from '../core/writing.ts';
 import type { Point } from '../core/terrain.ts';
 import { PanelBody, panelTitle } from './Panels.tsx';
 import { finishWalk, pen, walkScene } from './Walk.tsx';
@@ -33,7 +33,6 @@ import {
   step,
   time,
   world,
-  writingAt,
 } from './store.ts';
 import { hush } from './sound.ts';
 import { chartTheme, isDark } from './theme.ts';
@@ -46,9 +45,8 @@ function lensFor(p: Panel | null): Lens {
     if (wave) return { kind: 'wave', wave };
   }
   if (p?.kind === 'writing' && literacy.value) {
-    const script = p.script ?? 0;
-    const letter = p.letter ?? firstLetter(literacy.value.scripts[script]!);
-    return { kind: 'writing', literacy: literacy.value, script, letter };
+    const { script, letter } = chosen(literacy.value, p, step.value);
+    return { kind: 'writing', literacy: literacy.value, script: script.id, letter };
   }
   return { kind: 'speech', languages: languagesNow.value, languageOf: languageOf.value };
 }
@@ -116,12 +114,8 @@ export function App() {
       const hit = atlas?.villageAt(at, 30 * px, step.peek());
       if (hit === null || hit === undefined) return;
       const p = panel.peek();
-      // While a word is on the map, tapping compares villages instead of leaving the word.
-      if (p?.kind === 'word') replace({ ...p, place: hit });
-      else if (p?.kind === 'writing') {
-        const script = writingAt(hit)?.script ?? p.script;
-        replace({ kind: 'writing', script, letter: script === (p.script ?? 0) ? p.letter : undefined, place: hit });
-      }
+      // While a word or a letter is on the map, tapping compares villages instead of leaving it.
+      if (p?.kind === 'word' || p?.kind === 'writing') replace({ ...p, place: hit });
       else open({ kind: 'village', id: hit });
     };
 

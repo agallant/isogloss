@@ -6,6 +6,8 @@ import { PICTURES } from '../src/core/pictures.ts';
 import {
   LEGIBLE,
   type Literacy,
+  type Script,
+  chosen,
   glyphHistory,
   growWriting,
   inscribe,
@@ -147,5 +149,19 @@ describe('writing', () => {
         }
       }
     }
+  });
+
+  it('shows the letters of the village asked about, and never a script from the future', () => {
+    const { l } = worlds.find((x) => x.l.scripts.length > 1)!;
+    const [first, second] = l.scripts as [Script, Script];
+    const place = l.scribes.findIndex((s) => s?.pages[0]!.script === second.id);
+    const since = l.scribes[place]!.pages[0]!.step;
+    const letter = first.letters.length - 1;
+    const want = { script: first.id, letter, place };
+    expect(chosen(l, want, since - 1)).toEqual({ script: first, letter });
+    // Once they learn to write, it's their script, where the old letter means nothing.
+    expect(chosen(l, want, since).script).toBe(second);
+    expect(chosen(l, want, since).letter).toBe(chosen(l, { script: second.id }, STEPS).letter);
+    expect(chosen(l, { script: second.id }, second.step - 1).script).toBe(first);
   });
 });

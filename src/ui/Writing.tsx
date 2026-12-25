@@ -3,13 +3,13 @@ import { SLOTS } from '../core/concepts.ts';
 import { toRoman } from '../core/phon.ts';
 import {
   SILENT,
+  chosen,
   type Change,
   type Glyph,
   type Medium,
   type Page,
   type Script,
   type ScriptKind,
-  firstLetter,
   glyphHistory,
   inscribe,
   letterName,
@@ -179,11 +179,10 @@ export function WritingPanel(p: { script?: number; letter?: number; place?: numb
     );
   }
   const asked = p.place === undefined ? null : pageAt(l, p.place, step.value);
-  const script = l.scripts[asked?.script ?? p.script ?? known[0]!.id]!;
+  const { script, letter: at } = chosen(l, p, step.value);
   const writers = l.scribes.flatMap((_, v) => (pageAt(l, v, step.value)?.script === script.id ? [v] : []));
   const place = asked ? p.place! : (writers.includes(script.place) ? script.place : (writers[0] ?? script.place));
   const page = pageAt(l, place, step.value) ?? l.scribes[script.place]!.pages[0]!;
-  const at = Math.min(p.letter ?? firstLetter(script), script.letters.length - 1);
   const letter = script.letters[at]!;
   const line = glyphHistory(page.glyphs[at]!);
   const named = letterName(letter);

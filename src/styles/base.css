@@ -715,6 +715,7 @@ summary {
 }
 .with-hear > button:first-child {
   flex: 1;
+  min-width: 0;
 }
 .rows .link {
   display: inline-flex;
@@ -738,7 +739,7 @@ summary {
   margin-bottom: 12px;
 }
 .trace li {
-  grid-template-columns: 2.9rem 1fr 44px;
+  grid-template-columns: 2.9rem minmax(0, 1fr) 44px;
 }
 .trace .year,
 .trace .now {
@@ -769,4 +770,111 @@ summary {
 }
 .walk {
   margin-top: 16px;
+}
+
+/* ── Writing ──────────────────────────────────────────────────────────────────────────────── */
+.sign {
+  flex: none;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.inscription {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 8px;
+}
+.inscription.left {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+.written {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-block: 4px 12px;
+}
+.written p {
+  flex: 1 1 9em;
+}
+.spelled {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.above {
+  margin-top: 12px;
+}
+.letters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.letters button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0 2px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+.letters button[aria-pressed='true'] {
+  border-color: var(--magenta);
+  background: var(--shoal);
+  color: var(--ink);
+}
+.ages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 20px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ages li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 84px;
+  text-align: center;
+}
+.ages b {
+  margin-top: 6px;
+}
+.ages small {
+  color: var(--ink-2);
+  font-size: 0.92rem;
+  line-height: 1.25;
+}
+@media (max-width: 400px) {
+  .tabs {
+    gap: 0;
+  }
+  .tabs button {
+    padding: 0 1px;
+    font-size: 1rem;
+  }
+}
+/* A small phone on its side leaves the panel little width, so long words go below their meaning. */
+@media (orientation: landscape) and (max-width: 700px) {
+  .rows button {
+    flex-wrap: wrap;
+    gap: 0 12px;
+  }
+  .spell {
+    overflow-wrap: anywhere;
+  }
 }

@@ -352,6 +352,9 @@ export function toIpa(w: Word): string {
   return w.s.map((x, i) => (i === mark ? 'ˈ' : '') + segIpa(x)).join('');
 }
 
+/** A single sound in everyday spelling. */
+export const segRoman = (x: Seg): string => BY_SEG.get(plain(x))?.roman ?? '?';
+
 /** An approximate everyday spelling, for reading names and words without knowing the IPA. */
 export function toRoman(w: Word): string {
   let out = '';

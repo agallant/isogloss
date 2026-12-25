@@ -1,5 +1,6 @@
 import type { Language, Palette } from '../core/analysis.ts';
 import { wordLikeness } from '../core/analysis.ts';
+import { type Literacy, LEGIBLE, pageAt, pathOf, shapeDistance } from '../core/writing.ts';
 import { NAME_SLOT } from '../core/concepts.ts';
 import { type Wave, type World, snapshotAt } from '../core/history.ts';
 import { type Word, capitalised, toIpa, toRoman } from '../core/phon.ts';
@@ -13,6 +14,7 @@ export type Lens =
   | { kind: 'speech'; languages: Language[]; languageOf: Int16Array }
   | { kind: 'word'; slot: number }
   | { kind: 'wave'; wave: Wave }
+  | { kind: 'writing'; literacy: Literacy; script: number; letter: number }
   | { kind: 'plain' };
 
 export interface Scene {
@@ -179,7 +181,9 @@ export class Atlas {
           ? lens.wave.id
           : lens.kind === 'speech'
             ? lens.languages.map((l) => l.villages.join('.')).join('|')
-            : 0;
+            : lens.kind === 'writing'
+              ? `${lens.script}.${lens.letter}`
+              : 0;
     const key = `${lens.kind}/${id}/${lens.kind === 'speech' ? '' : step}/${scene.dark}`;
     if (this.cache?.key !== key) this.cache = { key, tint: this.makeTint(scene, step) };
     return this.cache.tint;
@@ -230,6 +234,31 @@ export class Atlas {
           { path: kinds, strong: true },
         ],
       };
+    }
+
+    if (lens.kind === 'writing') {
+      const pages = chronicles.map((c, v) => (c.founded <= step ? pageAt(lens.literacy, v, step) : null));
+      const glyphs = pages.map((p) => p && p.glyphs[p.script === lens.script ? lens.letter : 0]!.strokes);
+      const off = dark ? oklch(0.32, 0.012, 1.5) : oklch(0.9, 0.018, 1.5);
+      const first = lens.literacy.scribes[lens.literacy.scripts[lens.script]?.place ?? 0]?.pages[0];
+      const drawn = first?.glyphs[lens.letter]!.strokes;
+      const fills = pages.map((p, v) => {
+        if (chronicles[v]!.founded > step) return null;
+        if (!p) return off;
+        const base = kindColour(p.script, dark);
+        // The further a letter has come from its first drawing, the paler.
+        return p.script === lens.script && drawn
+          ? shade(base, Math.min(1, shapeDistance(glyphs[v]!, drawn) / 22) * 0.6, dark)
+          : base;
+      });
+      const scripts = between((a, b) => pages[a]?.script !== pages[b]?.script);
+      const shapes = between(
+        (a, b) =>
+          pages[a]?.script === lens.script &&
+          pages[b]?.script === lens.script &&
+          shapeDistance(glyphs[a]!, glyphs[b]!) > LEGIBLE,
+      );
+      return { fills, lines: [{ path: shapes, strong: false }, { path: scripts, strong: true }] };
     }
 
     if (lens.kind === 'wave') {
@@ -347,6 +376,28 @@ export class Atlas {
         boxes.push([at[0] - w / 2, at[1] - h / 2, w, h]);
         write(l.name, at[0], at[1], size, font, theme.ink);
       }
+    }
+
+    if (lens.kind === 'writing') {
+      // Each village shows how it writes the letter.
+      const size = 21 * px;
+      for (const v of [...settled].sort((a, b) => Number(b.id === selected) - Number(a.id === selected))) {
+        const page = pageAt(lens.literacy, v.id, step);
+        if (!page) continue;
+        const [x, y] = [v.x - size / 2, v.y - size - 6 * px];
+        if (!free(x - 2 * px, y - 2 * px, size + 4 * px, size + 4 * px)) continue;
+        boxes.push([x - 2 * px, y - 2 * px, size + 4 * px, size + 4 * px]);
+        const glyph = page.glyphs[page.script === lens.script ? lens.letter : 0]!;
+        const path = new Path2D(pathOf(glyph.strokes, page.medium, x, y, size));
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = theme.halo;
+        ctx.lineWidth = 5.5 * px;
+        ctx.stroke(path);
+        ctx.strokeStyle = theme.ink;
+        ctx.lineWidth = 2 * px;
+        ctx.stroke(path);
+      }
+      return;
     }
 
     const centres = new Set(lens.kind === 'speech' ? lens.languages.map((l) => l.centre) : origins);

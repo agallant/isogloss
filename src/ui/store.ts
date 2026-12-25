@@ -12,6 +12,7 @@ import {
   villageName,
 } from '../core/analysis.ts';
 import { NAME_SLOT } from '../core/concepts.ts';
+import { type Literacy, type Page, growWritingSteps, pageAt } from '../core/writing.ts';
 import {
   STEPS,
   STEP_YEARS,
@@ -31,7 +32,8 @@ export type Panel =
   | { kind: 'walk'; slot: number; way: number[] }
   | { kind: 'waves' }
   | { kind: 'languages' }
-  | { kind: 'about' };
+  | { kind: 'writing'; script?: number; letter?: number; place?: number }
+  | { kind: 'world' };
 
 const MAX_SEED = 999_999;
 export const randomSeed = () => 1 + Math.floor(Math.random() * MAX_SEED);
@@ -52,6 +54,8 @@ export const panel = computed<Panel | null>(() => panels.value[panels.value.leng
 
 /** How alike villages must be to count as speaking one language. */
 export const threshold = signal(0.7);
+/** Who writes, and how; null until it has been worked out. */
+export const literacy = signal<Literacy | null>(null);
 export const palette = signal<Palette | null>(null);
 /** Show pronunciation (IPA) as the main spelling. */
 export const ipaFirst = signal(false);
@@ -127,6 +131,9 @@ export function speechAt(place: number): Snapshot | null {
   const w = world.value;
   return w ? snapshotAt(w.chronicles[place]!, step.value) : null;
 }
+export function writingAt(place: number): Page | null {
+  return literacy.value && pageAt(literacy.value, place, step.value);
+}
 export const nameOf = (place: number, at = step.value): string =>
   world.value ? villageName(world.value, place, at) : '';
 
@@ -152,6 +159,7 @@ export function growWorld(next: number, then: { step?: number; panels?: Panel[] 
   seed.value = next;
   world.value = null;
   palette.value = null;
+  literacy.value = null;
   playing.value = false;
   progress.value = 0;
   time.value = 0;
@@ -175,6 +183,7 @@ export function growWorld(next: number, then: { step?: number; panels?: Panel[] 
           world.value = r.value;
           progress.value = 1;
           show(r.value, then);
+          teach(r.value, run);
           return;
         }
         setTimeout(slice);
@@ -194,6 +203,23 @@ function show(w: World, then: { step?: number; panels?: Panel[] }): void {
     time.value = 0;
     play();
   }
+}
+
+/** Works out the history of writing behind the scenes, a little at a time. */
+function teach(w: World, run: number): void {
+  const steps = growWritingSteps(w);
+  const slice = () => {
+    if (run !== running) return;
+    const until = performance.now() + (playing.value ? 3 : 12);
+    while (performance.now() < until) {
+      const r = steps.next();
+      if (!r.done) continue;
+      literacy.value = r.value;
+      return;
+    }
+    setTimeout(slice, playing.value ? 16 : 0);
+  };
+  setTimeout(slice, 50);
 }
 
 /** Works out the languages of the coming moments a little per frame, ahead of the clock. */

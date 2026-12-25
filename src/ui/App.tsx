@@ -118,12 +118,6 @@ export function App() {
         map.background = chartTheme.value.sea;
         map.invalidate();
       }),
-      effect(() => {
-        const id = selectedPlace(panel.value);
-        const v = id === null ? undefined : world.peek()?.places.villages[id];
-        // After the panel has taken its space.
-        if (v) requestAnimationFrame(() => map.reveal([v.x, v.y]));
-      }),
     ];
 
     const measure = () => {
@@ -142,10 +136,13 @@ export function App() {
     observer.observe(dock.current!);
     observer.observe(canvas.current!);
     const watchPanel = effect(() => {
-      void panel.value;
+      const id = selectedPlace(panel.value);
+      const v = id === null ? undefined : world.peek()?.places.villages[id];
       requestAnimationFrame(() => {
         if (side.current) observer.observe(side.current);
+        // The panel has taken its space by now; only then is it known what it covers.
         measure();
+        if (v) map.reveal([v.x, v.y]);
       });
     });
     return () => {

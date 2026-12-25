@@ -17,6 +17,7 @@ import {
   adapt,
   formAt,
   inventoryOf,
+  irregulars,
   lineage,
   planWorld,
   productiveEnding,
@@ -207,6 +208,30 @@ describe('history', () => {
     expect(say('ˈapʰpa', 'ˈpata')).toBe('ˈapa');
     expect(say('ˈapʰpa', 'ˈpata', 'ˈitːi')).toBe('ˈapːa');
     expect(say('ˈpaãta', 'ˈpata')).toBe('ˈpata');
+  });
+
+  it('calls a word irregular only if sound changes made it so', () => {
+    let [odd, worn] = [0, 0];
+    for (const w of worlds) {
+      w.chronicles.forEach((_, place) => {
+        const { forms } = today(w, place);
+        const found = new Set(irregulars(forms).map((x) => x.slot));
+        odd += found.size;
+        INFLECTED.forEach((slot, base) => {
+          if (slot < 0) return;
+          const end = productiveEnding(forms, SLOTS[slot]!.form as 'plural' | 'past');
+          const [from, word] = [forms[base]!.word, forms[slot]!.word];
+          const kept = from.s.every((x, i) => word.s[i] === x);
+          if (end && join(from, end).key === word.key) {
+            expect(found.has(slot)).toBe(false);
+            if (!kept) worn++;
+          } else expect(found.has(slot)).toBe(!kept);
+        });
+      });
+    }
+    expect(odd).toBeGreaterThan(500);
+    // Endings that wear away the end of the base are common enough to matter.
+    expect(worn).toBeGreaterThan(100);
   });
 
   it('says a wave reached a village only if its word did, and never before the village was there', () => {

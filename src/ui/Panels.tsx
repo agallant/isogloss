@@ -1,13 +1,14 @@
 import { useSignal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { type TreeNode, isJoin } from '../core/analysis.ts';
-import { CONCEPTS, INFLECTED, NAME_SLOT, SLOTS, slotOf } from '../core/concepts.ts';
+import { CONCEPTS, NAME_SLOT, SLOTS, slotOf } from '../core/concepts.ts';
 import {
   How,
   STEP_YEARS,
   type Wave,
   consonantsAndVowels,
   formAt,
+  irregulars,
   snapshotAt,
   stockAt,
 } from '../core/history.ts';
@@ -90,12 +91,7 @@ export function VillagePanel({ id }: { id: number }) {
     (a, b) => (like.at[id * like.n + b.to]! || 0) - (like.at[id * like.n + a.to]! || 0),
   );
   const slots = all.value ? CONCEPTS.map((_, i) => i) : COMMON.map(slotOf);
-  const odd = INFLECTED.flatMap((slot, base) => {
-    if (slot < 0) return [];
-    const a = now.forms[base]!.word.s;
-    const b = now.forms[slot]!.word.s;
-    return a.some((x, i) => b[i] !== x) ? [{ base, slot }] : [];
-  });
+  const odd = irregulars(now.forms);
   const sounds = consonantsAndVowels(now.forms);
   const heard = c.waves
     .filter((x) => x.wave.law && x.step <= step.value && (x.until ?? Infinity) > step.value)

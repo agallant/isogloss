@@ -70,10 +70,15 @@ function explain(f: Form, home: number): ComponentChildren {
 /** Every step from a word's first form to the one in use, oldest first. */
 export function Trace({ form, home, depth = 0 }: { form: Form; home: number; depth?: number }) {
   const whole = lineage(form);
-  // A word handed from village to village unchanged needs only the last hand-over.
+  // A word handed on unchanged needs only the last hand-over; one adapted on the way is kept.
   const line = whole.filter((f, i) => {
     const next = whole[i + 1];
-    return !(f.how === How.Spread && next?.how === How.Spread && next.word.key === f.word.key);
+    return !(
+      f.how === How.Spread &&
+      next?.how === How.Spread &&
+      next.word.key === f.word.key &&
+      f.prev?.word.key === f.word.key
+    );
   });
   const { parts } = line[0]!;
   return (

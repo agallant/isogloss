@@ -243,6 +243,23 @@ export function productiveEnding(forms: readonly Form[], form: 'plural' | 'past'
   return top && top.n >= 4 ? top.end : null;
 }
 
+/** Plurals and pasts that are neither their base with something added nor what the live ending makes. */
+export function irregulars(forms: readonly Form[]): { base: number; slot: number }[] {
+  const live = {
+    plural: productiveEnding(forms, 'plural'),
+    past: productiveEnding(forms, 'past'),
+  };
+  return INFLECTED.flatMap((slot, base) => {
+    if (slot < 0) return [];
+    const from = forms[base]!.word;
+    const word = forms[slot]!.word;
+    if (from.s.every((x, i) => word.s[i] === x)) return [];
+    const end = live[SLOTS[slot]!.form as 'plural' | 'past'];
+    // The live ending can wear away the last sound of the base, and is no less regular for it.
+    return end && join(from, end).key === word.key ? [] : [{ base, slot }];
+  });
+}
+
 /** The most sounds in a newly made compound. */
 const LONGEST_COINED = 10;
 

@@ -86,6 +86,8 @@ interface Moment {
 const moments = new Map<number, Moment>();
 /** Languages change slowly, so while time runs they are worked out every two centuries. */
 const PLAY_EVERY = 8;
+/** Where the clock last started; the languages there are already on show. */
+let playedFrom = 0;
 const moment = computed<Moment | null>(() => {
   const w = world.value;
   if (!w) return null;
@@ -93,7 +95,8 @@ const moment = computed<Moment | null>(() => {
   if (playing.value) {
     at -= at % PLAY_EVERY;
     // If the next moment isn't ready yet, the last one will do for another frame.
-    while (at > 0 && !moments.has(at)) at -= PLAY_EVERY;
+    while (at > playedFrom && !moments.has(at)) at -= PLAY_EVERY;
+    at = Math.max(at, playedFrom);
   }
   let m = moments.get(at);
   if (!m) {
@@ -167,10 +170,7 @@ export function growWorld(next: number, then: { step?: number; panels?: Panel[] 
           palette.value = makePalette(r.value, STEPS);
           world.value = r.value;
           progress.value = 1;
-          panels.value = valid(then.panels ?? [], r.value);
-          if (then.step !== undefined) time.value = then.step;
-          else if (matchMedia('(prefers-reduced-motion: reduce)').matches) time.value = STEPS;
-          else play();
+          show(r.value, then);
           return;
         }
         setTimeout(slice);
@@ -178,6 +178,18 @@ export function growWorld(next: number, then: { step?: number; panels?: Panel[] 
       slice();
     }),
   );
+}
+
+/** Opens a finished world at a moment, or plays it from the start if none is asked for. */
+function show(w: World, then: { step?: number; panels?: Panel[] }): void {
+  playing.value = false;
+  panels.value = valid(then.panels ?? [], w);
+  if (then.step !== undefined) time.value = then.step;
+  else if (matchMedia('(prefers-reduced-motion: reduce)').matches) time.value = STEPS;
+  else {
+    time.value = 0;
+    play();
+  }
 }
 
 /** Works out the languages of the coming moments a little per frame, ahead of the clock. */
@@ -197,6 +209,7 @@ let plays = 0;
 export function play(): void {
   if (!world.value || playing.value) return;
   if (time.value >= STEPS) time.value = 0;
+  playedFrom = step.value;
   playing.value = true;
   let last = performance.now();
   const run = running;
@@ -207,7 +220,7 @@ export function play(): void {
     if (!playing.value || run !== running || turn !== plays) return;
     const until = performance.now() + 4;
     while (performance.now() < until && !ahead.next().done);
-    time.value = Math.min(STEPS, time.value + (Math.min(100, now - last) / 1000) * PACE);
+    time.value = Math.min(STEPS, time.value + (Math.min(100, Math.max(0, now - last)) / 1000) * PACE);
     last = now;
     if (time.value >= STEPS) playing.value = false;
     else requestAnimationFrame(tick);
@@ -251,18 +264,15 @@ export function openLink(hash: string): void {
       : v !== undefined
         ? [{ kind: 'village', id: v }]
         : [];
-  if (wanted === seed.value && world.value) {
-    if (at !== undefined) time.value = at;
-    if (list.length) panels.value = valid(list, world.value);
-    return;
-  }
-  growWorld(wanted, { step: at ?? (list.length ? STEPS : undefined), panels: list });
+  const then = { step: at ?? (list.length ? STEPS : undefined), panels: list };
+  if (wanted === seed.value && world.value) show(world.value, then);
+  else growWorld(wanted, then);
 }
 
 export function linkFor(): string {
   const q = new URLSearchParams({ w: String(seed.value) });
   const p = panel.value;
-  if (step.value !== STEPS) q.set('y', String(step.value * STEP_YEARS));
+  q.set('y', String(step.value * STEP_YEARS));
   if (p?.kind === 'village') q.set('v', String(p.id));
   if (p?.kind === 'word') {
     q.set('s', String(p.slot));

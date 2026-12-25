@@ -5,8 +5,8 @@ import { type Crossing, crossing, longWalk, villagesAlong } from '../core/routes
 import type { Point } from '../core/terrain.ts';
 import { toRoman } from '../core/phon.ts';
 import { Hear, LinkButton, Spell } from './Word.tsx';
-import { lineOf, talk } from './sound.ts';
-import { drawing, nameOf, open, panel, replace, step, world } from './store.ts';
+import { hush, lineOf, talk } from './sound.ts';
+import { drawing, nameOf, open, panel, pause, replace, step, world } from './store.ts';
 
 /** The line under the finger while a route is being drawn. */
 export const pen = signal<Point[]>([]);
@@ -18,7 +18,6 @@ export function startWalk(slot: number): void {
 /** Turns a drawn line into a walk; a mere dab on the map leaves the old one alone. */
 export function finishWalk(line: Point[]): void {
   drawing.value = false;
-  pen.value = [];
   const p = panel.value;
   const w = world.value;
   if (p?.kind !== 'walk' || !w) return;
@@ -66,7 +65,8 @@ function Border({ between }: { between: Crossing }) {
     <p class="border">
       {gained.length > 0 && <>From here on: {list(gained)}. </>}
       {left.length > 0 && <>No longer: {list(left)}.</>}
-      {gained.length + left.length === 0 && 'The same changes, in another order'}
+      {gained.length + left.length === 0 &&
+        (between.order ? 'The same changes, in another order' : 'The same word, reshaped along the way')}
     </p>
   );
 }
@@ -80,6 +80,8 @@ export function WalkPanel({ slot, way }: { slot: number; way: number[] }) {
   useEffect(() => {
     if (now >= 0) list.current?.children[now]?.scrollIntoView({ block: 'nearest' });
   }, [now]);
+  // The words of another year are not the ones on show.
+  useEffect(() => () => void (lineOf(name) >= 0 && hush()), [name, step.value]);
   const lines = stops.map(({ id, form }) => ({ words: [form.word], place: id }));
   if (drawing.value) {
     return (
@@ -94,7 +96,14 @@ export function WalkPanel({ slot, way }: { slot: number; way: number[] }) {
   return (
     <>
       <div class="chips">
-        <button type="button" class="btn primary" onClick={() => void talk(name, lines, 120)}>
+        <button
+          type="button"
+          class="btn primary"
+          onClick={() => {
+            pause();
+            void talk(name, lines, 120);
+          }}
+        >
           {now >= 0 ? 'Stop' : 'Walk and listen'}
         </button>
         <button type="button" class="btn" onClick={() => (drawing.value = true)}>

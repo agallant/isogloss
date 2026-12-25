@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { How, STEPS, type World, formAt, lineage, planWorld, simulate } from '../src/core/history.ts';
+import { type Form, How, STEPS, type World, formAt, lineage, planWorld, simulate } from '../src/core/history.ts';
 import { crossing, longWalk, villagesAlong, wayBetween } from '../src/core/routes.ts';
 
 let w: World;
@@ -47,5 +47,29 @@ describe('routes', () => {
       }
     });
     expect(explained).toBeGreaterThan(0);
+  });
+
+  it('says the order of the laws made the difference only if nothing else did', () => {
+    let [order, other] = [0, 0];
+    const slots = Array.from({ length: 60 }, (_, i) => i);
+    const names = (f: Form) => lineage(f).flatMap((g) => (g.how === How.Law ? [g.wave!.law!.id] : []));
+    w.contacts.forEach((list, a) => {
+      for (const c of list) {
+        for (const slot of slots) {
+          const [x, y] = [formAt(w, a, slot, STEPS)!, formAt(w, c.to, slot, STEPS)!];
+          const between = crossing(x, y);
+          if (between.kind !== 'sound' || between.gained.length + between.left.length > 0) continue;
+          if (!between.order) {
+            other++;
+            continue;
+          }
+          order++;
+          expect(names(x)).not.toEqual(names(y));
+          expect(names(x).sort()).toEqual(names(y).sort());
+        }
+      }
+    });
+    expect(order).toBeGreaterThan(20);
+    expect(other).toBeGreaterThan(20);
   });
 });

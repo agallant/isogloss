@@ -64,20 +64,32 @@ export function wayBetween(
 export interface Crossing {
   /** Different words altogether, or the same word changed differently. */
   kind: 'same' | 'word' | 'sound';
-  /** Laws only the second, or only the first, went through; both empty if only their order differs. */
+  /** Laws only the second, or only the first, went through. */
   gained: Form[];
   left: Form[];
+  /** Both went through the same laws and nothing else, only not in the same order. */
+  order: boolean;
 }
 
 export function crossing(a: Form, b: Form): Crossing {
-  if (a.word.key === b.word.key && a.ety === b.ety) return { kind: 'same', gained: [], left: [] };
-  if (a.ety !== b.ety) return { kind: 'word', gained: [], left: [] };
-  const laws = (f: Form) => lineage(f).filter((x) => x.how === How.Law);
-  const mine = laws(a);
-  const theirs = laws(b);
+  if (a.word.key === b.word.key && a.ety === b.ety) return { kind: 'same', gained: [], left: [], order: false };
+  if (a.ety !== b.ety) return { kind: 'word', gained: [], left: [], order: false };
+  const [one, two] = [lineage(a), lineage(b)];
+  const isLaw = (x: Form) => x.how === How.Law;
+  const mine = one.filter(isLaw);
+  const theirs = two.filter(isLaw);
   const only = (from: Form[], other: Form[]) =>
     from.filter((x) => !other.some((y) => y.wave!.law === x.wave!.law));
-  return { kind: 'sound', gained: only(theirs, mine), left: only(mine, theirs) };
+  // Borrowing and levelling can reshape a word too, without any law.
+  const reshaped = (from: Form[], other: Form[]) =>
+    from.some((x) => !isLaw(x) && x.prev && x.prev.word.key !== x.word.key && !other.includes(x));
+  const names = (list: Form[]) => list.map((x) => x.wave!.law!.id);
+  const order =
+    names(mine).join() !== names(theirs).join() &&
+    names(mine).sort().join() === names(theirs).sort().join() &&
+    !reshaped(one, two) &&
+    !reshaped(two, one);
+  return { kind: 'sound', gained: only(theirs, mine), left: only(mine, theirs), order };
 }
 
 /** A walk worth taking: right across the island. `pick` chooses among the ends, from 0 to 1. */

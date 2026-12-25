@@ -717,10 +717,10 @@ summary {
   flex: 1;
 }
 .rows .link {
-  display: inline;
+  display: inline-flex;
+  align-items: center;
   width: auto;
-  min-height: 0;
-  padding: 2px 0;
+  padding: 0;
 }
 .rows .hear {
   display: grid;

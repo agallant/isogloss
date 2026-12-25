@@ -23,9 +23,12 @@ function listen(): AudioContext {
     // Without this, an iPhone's silent switch would mute the voices.
     const session = (navigator as { audioSession?: { type: string } }).audioSession;
     if (session) session.type = 'playback';
-    context = new AudioContext();
+    const made = (context = new AudioContext());
+    // A phone call, say, stops the sound for good; a new tap starts it again.
+    made.onstatechange = () => {
+      if (made.state !== 'running') hush();
+    };
   }
-  if (context.state !== 'running') void context.resume();
   return context;
 }
 
@@ -57,6 +60,14 @@ export async function talk(id: string, lines: readonly Line[], pause = 160): Pro
   if (again) return;
   const mine = turn;
   const ctx = listen();
+  if (ctx.state !== 'running') {
+    // Without sound a line never ends, so give up rather than seem to be speaking.
+    const giveUp = () => {
+      if (mine === turn && ctx.state !== 'running') hush();
+    };
+    ctx.resume().catch(giveUp);
+    setTimeout(giveUp, 1500);
+  }
   for (let i = 0; i < lines.length; i++) {
     speaking.value = { id, line: i };
     await sayLine(ctx, lines[i]!);

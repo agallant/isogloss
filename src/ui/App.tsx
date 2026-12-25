@@ -111,15 +111,19 @@ export function App() {
       else open({ kind: 'village', id: hit });
     };
 
-    let line: Point[] = [];
+    /** The stroke being drawn; null between strokes, and after one was cancelled. */
+    let line: Point[] | null = null;
     const stops = [
       effect(() => {
+        line = null;
+        pen.value = [];
         map.onDraw = drawing.value
           ? (at, phase) => {
               if (phase === 'start') line = [];
-              line.push(at);
-              pen.value = [...line];
-              if (phase === 'end') finishWalk(line);
+              else if (phase === 'cancel') line = null;
+              line?.push(at);
+              pen.value = [...(line ?? [])];
+              if (line && phase === 'end') finishWalk(line);
             }
           : null;
       }),
@@ -129,8 +133,12 @@ export function App() {
         if (drawing.value) tall.value = false;
       }),
       effect(() => {
-        const w = world.value;
+        // What was being said belongs to what was on show.
+        void [world.value, panel.value];
         hush();
+      }),
+      effect(() => {
+        const w = world.value;
         atlas = w ? new Atlas(w) : null;
         if (w) map.fit();
       }),

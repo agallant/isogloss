@@ -715,6 +715,7 @@ summary {
 }
 .with-hear > button:first-child {
   flex: 1;
+  min-width: 0;
 }
 .rows .link {
   display: inline-flex;
@@ -738,7 +739,7 @@ summary {
   margin-bottom: 12px;
 }
 .trace li {
-  grid-template-columns: 2.9rem 1fr 44px;
+  grid-template-columns: 2.9rem minmax(0, 1fr) 44px;
 }
 .trace .year,
 .trace .now {
@@ -774,6 +775,8 @@ summary {
 /* ── Writing ──────────────────────────────────────────────────────────────────────────────── */
 .sign {
   flex: none;
+  max-width: 100%;
+  height: auto;
   overflow: visible;
   fill: none;
   stroke: var(--ink);
@@ -793,9 +796,13 @@ summary {
 }
 .written {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
   margin-block: 4px 12px;
+}
+.written p {
+  flex: 1 1 9em;
 }
 .spelled {
   display: flex;
@@ -859,5 +866,15 @@ summary {
   .tabs button {
     padding: 0 1px;
     font-size: 1rem;
+  }
+}
+/* A small phone on its side leaves the panel little width, so long words go below their meaning. */
+@media (orientation: landscape) and (max-width: 700px) {
+  .rows button {
+    flex-wrap: wrap;
+    gap: 0 12px;
+  }
+  .spell {
+    overflow-wrap: anywhere;
   }
 }

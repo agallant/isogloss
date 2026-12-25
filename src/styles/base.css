@@ -269,9 +269,11 @@ input[type='range']::-moz-range-thumb {
 .tabs {
   display: flex;
   gap: 4px;
+  /* Only for very large text; at ordinary sizes they fit. */
+  overflow-x: auto;
 }
 .tabs button {
-  flex: 1;
+  flex: 1 0 auto;
   min-height: 44px;
   padding: 0 4px;
   border: 0;
@@ -282,6 +284,9 @@ input[type='range']::-moz-range-thumb {
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
+}
+.tabs button:focus-visible {
+  outline-offset: -3px;
 }
 .tabs button[aria-pressed='true'] {
   background: var(--shoal);
@@ -864,7 +869,7 @@ summary {
   font-size: 0.92rem;
   line-height: 1.25;
 }
-@media (max-width: 400px) {
+@media (max-width: 400px), (orientation: landscape) and (max-width: 700px) {
   .tabs {
     gap: 0;
   }

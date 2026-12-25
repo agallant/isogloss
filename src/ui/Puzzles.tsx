@@ -66,6 +66,8 @@ interface Game {
   stars: number | null;
 }
 const games = signal<Record<string, Game>>({});
+/** Puzzles looked for in vain, so as not to look again each time the panel is drawn. */
+const missing = new Set<string>();
 
 /** The game on the open panel, made the first time it is asked for. */
 function gameAt(p: Panel | null): Game | null {
@@ -78,8 +80,12 @@ function begin(p: At): Game | null {
   const key = puzzleKey(p);
   const old = games.value[key];
   if (old) return old;
+  if (missing.has(key)) return null;
   const puzzle = makePuzzle(w, l, p.type, p.n);
-  if (!puzzle) return null;
+  if (!puzzle) {
+    missing.add(key);
+    return null;
+  }
   const game: Game = {
     puzzle,
     asked: [],

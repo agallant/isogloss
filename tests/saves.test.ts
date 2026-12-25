@@ -44,10 +44,15 @@ describe('saved progress', () => {
   it('remembers for now what it can’t store', () => {
     stored = null;
     full = true;
-    keep((s) => ({ ...s, days: { '2026-12-25': [1, null, null] } }));
+    keep((s) => ({ ...s, days: { ...s.days, '2026-12-25': [1, null, null] } }));
     keep((s) => ({ ...s, days: { ...s.days, '2026-12-26': [2, null, null] } }));
+    expect(Object.keys(saved.value.days)).toEqual(expect.arrayContaining(['2026-12-25', '2026-12-26']));
+    // Meanwhile another tab makes room and saves something of its own.
+    stored = '{"version":1,"days":{"2026-12-24":[3,1,2]}}';
     full = false;
-    expect(Object.keys(saved.value.days)).toEqual(['2026-12-25', '2026-12-26']);
+    keep((s) => ({ ...s, days: { ...s.days, '2026-12-27': [3, null, null] } }));
+    expect(Object.keys(parseSaved(stored).days).sort()).toEqual(['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']);
+    expect(parseSaved(stored).days['2026-12-24']).toEqual([3, 1, 2]);
   });
 
   it('counts days in a row, forgiving today until it is over', () => {

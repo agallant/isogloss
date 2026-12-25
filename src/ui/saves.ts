@@ -43,29 +43,34 @@ function load(): Saved {
 
 export const saved = signal<Saved>(load());
 
-/** What this tab last failed to store, if it did: then memory knows more than storage. */
-let unsaved = false;
+type Change = (now: Saved) => Saved;
+/** What was last seen in storage. */
+let stored = saved.peek();
+/** Changes that couldn’t be stored yet, to be made again to whatever is there by then. */
+let owed: Change[] = [];
 
-/** What is stored now, which another tab may have changed a moment ago. */
+/** Everything known now: what is stored, which another tab may just have changed, and what is owed. */
 function latest(): Saved {
-  if (unsaved) return saved.peek();
   try {
     const text = localStorage.getItem(KEY);
-    return text === null ? saved.peek() : parseSaved(text);
+    if (text !== null) stored = parseSaved(text);
   } catch {
-    return saved.peek();
+    // Then what was last seen will have to do.
   }
+  return owed.reduce((now, change) => change(now), stored);
 }
 
-/** Changes what is kept, starting from what is stored so that nothing another tab saved is undone. */
-export function keep(change: (now: Saved) => Saved): void {
-  const next = change(latest());
+/** Changes what is kept. The change may be made more than once, so it must not add the same thing twice. */
+export function keep(change: Change): void {
+  owed.push(change);
+  const next = latest();
   saved.value = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
-    unsaved = false;
+    stored = next;
+    owed = [];
   } catch {
-    unsaved = true; // The game goes on; it just won’t be remembered.
+    // The game goes on; it just won’t be remembered.
   }
 }
 

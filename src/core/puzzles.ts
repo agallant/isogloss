@@ -47,15 +47,15 @@ export type Puzzle = Stranger | Ancestor | Stone;
 export type PuzzleKind = Puzzle['kind'];
 export const PUZZLE_KINDS: readonly PuzzleKind[] = ['stranger', 'ancestor', 'stone'];
 
-/** Makes a puzzle of a kind; the same world and number always give the same one. */
-export function makePuzzle(world: World, writing: Literacy, kind: PuzzleKind, n: number): Puzzle {
+/** Makes a puzzle of a kind; the same world and number always give the same one. Null if the world has none. */
+export function makePuzzle(world: World, writing: Literacy, kind: PuzzleKind, n: number): Puzzle | null {
   for (let k = 0; k < 400; k++) {
     const rng = new Rng(world.seed, 120, PUZZLE_KINDS.indexOf(kind), n, k);
     const p =
       kind === 'stranger' ? stranger(world, rng) : kind === 'ancestor' ? ancestor(world, rng) : stone(writing, rng);
     if (p) return p;
   }
-  throw new Error(`World ${world.seed} has no ${kind} puzzle`);
+  return null;
 }
 
 // ── The stranger ─────────────────────────────────────────────────────────────────────────────
@@ -119,6 +119,9 @@ export function descend(world: World, place: number, w: Word): Word {
 /** The laws that changed a word on its way to a village, in order. */
 export const lawsIn = (f: Form): Form[] => lineage(f).filter((x) => x.how === How.Law);
 
+/** What an older word becomes by the changes the player is shown, which leave out those that did nothing. */
+export const byShownLaws = (f: Form, w: Word): Word => lawsIn(f).reduce((now, x) => x.wave!.law!.run(now), w);
+
 function ancestor(world: World, rng: Rng): Ancestor | null {
   const k = rng.int(world.protos.length);
   const proto = world.protos[k]!;
@@ -148,7 +151,10 @@ function ancestor(world: World, rng: Rng): Ancestor | null {
   if (daughters.some((d) => d.form.word.key === root.key)) return null;
 
   const wrong = new Map<string, Word>();
-  const fails = (w: Word) => daughters.some((d) => descend(world, d.place, w).key !== d.form.word.key);
+  // Wrong by the village’s whole history, and by the part of it that is shown as evidence.
+  const fails = (w: Word) =>
+    daughters.some((d) => descend(world, d.place, w).key !== d.form.word.key) &&
+    daughters.some((d) => byShownLaws(d.form, w).key !== d.form.word.key);
   const consider = (s: number[], stress: number) => {
     if (!s.some(isV)) return;
     const w = makeWord(s, stress);

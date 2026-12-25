@@ -1,5 +1,6 @@
-import { signal } from '@preact/signals';
+import { computed, signal, useSignal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
+import { useEffect } from 'preact/hooks';
 import { SLOTS } from '../core/concepts.ts';
 import { STEPS, STEP_YEARS, formAt } from '../core/history.ts';
 import { type Word, capitalised, toRoman } from '../core/phon.ts';
@@ -18,11 +19,12 @@ import {
   starsForVillage,
   suspects,
 } from '../core/puzzles.ts';
-import { transliterate } from '../core/writing.ts';
+import { signNamer, transliterate } from '../core/writing.ts';
 import { Trace } from './Trace.tsx';
 import { Hear, Section, Spell } from './Word.tsx';
 import { Inscribed } from './Writing.tsx';
-import { dayOf, saved, streak } from './saves.ts';
+import type { Scene } from './atlas.ts';
+import { dayOf, keep, saved, streak } from './saves.ts';
 import {
   type Panel,
   go,
@@ -51,7 +53,7 @@ const ABOUT: Record<PuzzleKind, string> = {
 };
 
 type At = Extract<Panel, { kind: 'puzzle' }>;
-export const puzzleKey = (p: At) => `${seed.value}/${p.type}/${p.n}`;
+export const puzzleKey = (p: At) => `${seed.value}/${p.type}/${p.n}/${p.day ?? ''}`;
 
 interface Game {
   puzzle: Puzzle;
@@ -76,8 +78,10 @@ function begin(p: At): Game | null {
   const key = puzzleKey(p);
   const old = games.value[key];
   if (old) return old;
+  const puzzle = makePuzzle(w, l, p.type, p.n);
+  if (!puzzle) return null;
   const game: Game = {
-    puzzle: makePuzzle(w, l, p.type, p.n),
+    puzzle,
     asked: [],
     shown: null,
     pointed: null,
@@ -94,14 +98,14 @@ function update(p: At, change: Partial<Game>): void {
   if (!game) return;
   const next = { ...game, ...change };
   games.value = { ...games.value, [key]: next };
-  if (p.day && next.stars !== null && game.stars === null) {
-    const day = saved.value.days[p.day] ?? [null, null, null];
+  const { day } = p;
+  if (day && next.stars !== null && game.stars === null) {
     const at = PUZZLE_KINDS.indexOf(p.type);
-    // The first result of the day is the one that counts.
-    if (day[at] === null) {
-      const list = day.map((s, i) => (i === at ? next.stars : s));
-      saved.value = { ...saved.value, days: { ...saved.value.days, [p.day]: list } };
-    }
+    // The first result of the day is the one that counts, in whichever tab it was.
+    keep((s) => {
+      const list = (s.days[day] ?? [null, null, null]).map((had, i) => (i === at ? (had ?? next.stars) : had));
+      return { ...s, days: { ...s.days, [day]: list } };
+    });
   }
 }
 
@@ -113,9 +117,12 @@ export function pointAt(village: number): void {
   if (p?.kind === 'puzzle' && g?.puzzle.kind === 'stranger' && g.stars === null) update(p, { pointed: village });
 }
 
+/** The stranger speaks as people do today, so the map stays at today while they are asked. */
+export const atPresent = computed(() => gameAt(panel.value)?.puzzle.kind === 'stranger');
+
 export const puzzleLens = (): number | null => gameAt(panel.value)?.shown ?? null;
 
-export function puzzleScene() {
+export function puzzleScene(): Partial<Scene> {
   const g = gameAt(panel.value);
   const w = world.value;
   if (!g || !w) return {};
@@ -123,8 +130,8 @@ export function puzzleScene() {
   if (puzzle.kind === 'stranger') {
     const left = new Set(suspects(w, puzzle.village, g.asked));
     const faded = new Set(w.chronicles.flatMap((_, v) => (left.has(v) ? [] : [v])));
-    if (g.stars !== null) return { faded, marked: puzzle.right, selected: puzzle.village };
-    return { faded, selected: g.pointed };
+    if (g.stars !== null) return { time: STEPS, faded, marked: puzzle.right, selected: puzzle.village };
+    return { time: STEPS, faded, selected: g.pointed };
   }
   if (puzzle.kind === 'ancestor') return { marked: puzzle.daughters.map((d) => d.place) };
   return { selected: puzzle.place };
@@ -174,8 +181,11 @@ function StrangerGame({ at, g, puzzle }: { at: At; g: Game; puzzle: Stranger }) 
   const left = suspects(w, puzzle.village, g.asked);
   const says = (slot: number): Word => formAt(w, puzzle.village, slot, STEPS)!.word;
   const spare = puzzle.questions - g.asked.length;
-  const ask = (slot: number) =>
-    update(at, { asked: [...g.asked, slot], shown: slot, pointed: g.pointed !== null && left.includes(g.pointed) ? g.pointed : null });
+  const ask = (slot: number) => {
+    const asked = [...g.asked, slot];
+    const still = g.pointed !== null && suspects(w, puzzle.village, asked).includes(g.pointed);
+    update(at, { asked, shown: slot, pointed: still ? g.pointed : null });
+  };
   const answer = (v: number) =>
     update(at, { pointed: v, tries: [v], stars: starsForVillage(w, puzzle, v, g.asked.length) });
   const guess = g.tries[0];
@@ -368,6 +378,10 @@ function StoneGame({ at, g, puzzle }: { at: At; g: Game; puzzle: Stone }) {
   const last = g.tries[g.tries.length - 1];
   const heard = (slot: number) => page.spelled[slot]!.heard;
   const village = capitalised(heard(SLOTS.length - 1));
+  // Signs are numbered from the known words on, so the numbers never depend on the answer.
+  const name = signNamer(script);
+  const signs = new Map([...puzzle.known, puzzle.target, ...puzzle.options].map((s) => [s, name(page.spelled[s]!.letters)]));
+  const written = (slot: number) => `Written ${transliterate(script, page.spelled[slot]!)}: ${signs.get(slot)!}`;
   const choose = (i: number) => {
     const tries = [...g.tries, i];
     update(at, { tries, stars: i === puzzle.answer ? starsForTries(tries.length - 1) : null });
@@ -388,14 +402,14 @@ function StoneGame({ at, g, puzzle }: { at: At; g: Game; puzzle: Stone }) {
         </p>
       )}
       <div class="stone">
-        <Inscribed script={script} page={page} slot={puzzle.target} size={56} secret={!done} />
+        <Inscribed script={script} page={page} slot={puzzle.target} size={56} label={done ? written(puzzle.target) : `On the stone: ${signs.get(puzzle.target)!}`} />
       </div>
       <Section title="What you can already read">
         <ul class="rows known">
           {puzzle.known.map((slot) => (
             <li key={slot} class="with-hear">
               <span class="with-sign">
-                <Inscribed script={script} page={page} slot={slot} size={34} />
+                <Inscribed script={script} page={page} slot={slot} size={34} label={written(slot)} />
                 <span>
                   <Spell word={heard(slot)} both />, {slot === SLOTS.length - 1 ? 'the village’s name' : `‘${SLOTS[slot]!.gloss}’`}
                 </span>
@@ -413,7 +427,7 @@ function StoneGame({ at, g, puzzle }: { at: At; g: Game; puzzle: Stone }) {
                 No. ‘{SLOTS[puzzle.options[last]!]!.gloss}’, <Spell word={heard(puzzle.options[last]!)} />, would be written
                 like this:
               </p>
-              <Inscribed script={script} page={page} slot={puzzle.options[last]!} size={34} />
+              <Inscribed script={script} page={page} slot={puzzle.options[last]!} size={34} label={written(puzzle.options[last]!)} />
             </div>
           )}
           <Choices
@@ -439,7 +453,7 @@ function StoneGame({ at, g, puzzle }: { at: At; g: Game; puzzle: Stone }) {
 
 export function PuzzlePanel({ at }: { at: At }) {
   const g = begin(at);
-  if (!g) return <p>Preparing the puzzle…</p>;
+  if (!g) return <p>{literacy.value ? 'This island has no puzzle of this kind.' : 'Preparing the puzzle…'}</p>;
   const { puzzle } = g;
   if (puzzle.kind === 'stranger') return <StrangerGame at={at} g={g} puzzle={puzzle} />;
   if (puzzle.kind === 'ancestor') return <AncestorGame at={at} g={g} puzzle={puzzle} />;
@@ -449,7 +463,7 @@ export function PuzzlePanel({ at }: { at: At }) {
 // ── Choosing one ─────────────────────────────────────────────────────────────────────────────
 
 function start(type: PuzzleKind, day?: string): void {
-  const to: Panel = { kind: 'puzzle', type, n: day ? 0 : Math.floor(Math.random() * 1e6), day };
+  const to: Panel = { kind: 'puzzle', type, n: day ? 0 : 1 + (Date.now() % 999_999), day };
   if (day && seed.value !== dailySeed(day)) {
     growWorld(dailySeed(day), { step: STEPS, panels: [{ kind: 'puzzles' }, to] });
     return;
@@ -482,11 +496,21 @@ async function share(day: string, stars: (number | null)[]): Promise<void> {
 }
 
 export function PuzzlesPanel() {
-  const today = new Date();
-  const day = dayOf(today);
+  // Left open overnight, this must move on to the new day.
+  const date = useSignal(dayOf(new Date()));
+  useEffect(() => {
+    const look = () => (date.value = dayOf(new Date()));
+    const timer = setInterval(look, 10_000);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, []);
+  const day = date.value;
   const stars = saved.value.days[day] ?? [null, null, null];
   const next = PUZZLE_KINDS[stars.findIndex((s) => s === null)];
-  const run = streak(saved.value.days, today);
+  const run = streak(saved.value.days, new Date(`${day}T12:00`));
   return (
     <>
       <Section title="Today’s expedition">

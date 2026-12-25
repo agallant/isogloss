@@ -1,4 +1,4 @@
-import { effect, signal } from '@preact/signals';
+import { signal } from '@preact/signals';
 
 /** What stays on this device between visits. Nothing here ever leaves it unless exported. */
 export interface Saved {
@@ -43,18 +43,34 @@ function load(): Saved {
 
 export const saved = signal<Saved>(load());
 
-effect(() => {
-  const text = JSON.stringify(saved.value);
-  try {
-    localStorage.setItem(KEY, text);
-  } catch {
-    // The game goes on; it just won’t be remembered.
-  }
-});
+/** What this tab last failed to store, if it did: then memory knows more than storage. */
+let unsaved = false;
 
-// Another tab may keep a world or finish a puzzle; without this, the next save here would undo it.
+/** What is stored now, which another tab may have changed a moment ago. */
+function latest(): Saved {
+  if (unsaved) return saved.peek();
+  try {
+    const text = localStorage.getItem(KEY);
+    return text === null ? saved.peek() : parseSaved(text);
+  } catch {
+    return saved.peek();
+  }
+}
+
+/** Changes what is kept, starting from what is stored so that nothing another tab saved is undone. */
+export function keep(change: (now: Saved) => Saved): void {
+  const next = change(latest());
+  saved.value = next;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+    unsaved = false;
+  } catch {
+    unsaved = true; // The game goes on; it just won’t be remembered.
+  }
+}
+
 globalThis.addEventListener?.('storage', (e) => {
-  if (e.key === KEY && e.newValue !== null) saved.value = parseSaved(e.newValue);
+  if (e.key === KEY) saved.value = latest();
 });
 
 // ── Days ─────────────────────────────────────────────────────────────────────────────────────

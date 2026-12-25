@@ -5,7 +5,7 @@ import { STEPS, STEP_YEARS } from '../core/history.ts';
 import { chosen } from '../core/writing.ts';
 import type { Point } from '../core/terrain.ts';
 import { PanelBody, panelTitle } from './Panels.tsx';
-import { pointAt, puzzleLens, puzzleScene } from './Puzzles.tsx';
+import { atPresent, pointAt, puzzleLens, puzzleScene } from './Puzzles.tsx';
 import { finishWalk, pen, walkScene } from './Walk.tsx';
 import { Atlas, type Lens } from './atlas.ts';
 import { MapView } from './mapview.ts';
@@ -121,7 +121,8 @@ export function App() {
       });
     };
     map.onTap = (at, px) => {
-      const hit = atlas?.villageAt(at, 30 * px, step.peek());
+      const { time: year = time.peek(), faded } = puzzleScene();
+      const hit = atlas?.villageAt(at, 30 * px, Math.floor(year), faded);
       if (hit === null || hit === undefined) return;
       const p = panel.peek();
       // While a word or a letter is on the map, tapping compares villages instead of leaving it.
@@ -341,11 +342,14 @@ function Timeline() {
       </div>
     );
   }
+  const held = atPresent.value;
+  const now = held ? STEPS : step.value;
   return (
     <div class="timeline">
       <button
         type="button"
         class="icon play"
+        disabled={held}
         aria-label={playing.value ? 'Pause' : 'Play history'}
         onClick={() => (playing.value ? pause() : play())}
       >
@@ -354,7 +358,7 @@ function Timeline() {
       <div class="track">
         <svg viewBox={`0 0 ${bars.length} 1`} preserveAspectRatio="none" aria-hidden="true">
           {bars.map((v, i) => (
-            <rect key={i} x={i + 0.15} width="0.7" y={1 - v} height={v} class={i * 4 <= step.value ? 'past' : ''} />
+            <rect key={i} x={i + 0.15} width="0.7" y={1 - v} height={v} class={i * 4 <= now ? 'past' : ''} />
           ))}
         </svg>
         <input
@@ -362,16 +366,17 @@ function Timeline() {
           min="0"
           max={STEPS}
           step="1"
-          value={step.value}
+          value={now}
+          disabled={held}
           aria-label="Year"
-          aria-valuetext={`Year ${step.value * STEP_YEARS}`}
+          aria-valuetext={`Year ${now * STEP_YEARS}`}
           onInput={(e) => {
             playing.value = false;
             time.value = Number(e.currentTarget.value);
           }}
         />
       </div>
-      <output>{step.value * STEP_YEARS}</output>
+      <output>{now * STEP_YEARS}</output>
     </div>
   );
 }

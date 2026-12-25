@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
-const { dayOf, parseSaved, streak } = await import('../src/ui/saves.ts');
+let stored: string | null = null;
+let full = false;
+vi.stubGlobal('localStorage', {
+  getItem: () => stored,
+  setItem: (_: string, text: string) => {
+    if (full) throw new Error('full');
+    stored = text;
+  },
+});
+const { dayOf, keep, parseSaved, saved, streak } = await import('../src/ui/saves.ts');
 
 describe('saved progress', () => {
   it('survives a round trip', () => {
@@ -15,6 +23,31 @@ describe('saved progress', () => {
       expect(parseSaved(bad).days).toEqual({});
     }
     expect(parseSaved('{"days":{"2026-01-01":[9,"2",2]}}').days['2026-01-01']).toEqual([null, null, 2]);
+  });
+
+  it('adds to what another tab has just saved', () => {
+    stored = null;
+    const done = (at: number, stars: number) =>
+      keep((s) => ({
+        ...s,
+        days: { '2026-12-24': (s.days['2026-12-24'] ?? [null, null, null]).map((x, i) => (i === at ? (x ?? stars) : x)) },
+      }));
+    done(0, 3);
+    // Another tab finishes the second puzzle, and this one hasn’t been told yet.
+    stored = '{"version":1,"days":{"2026-12-24":[3,1,null]}}';
+    done(2, 2);
+    done(1, 3);
+    expect(parseSaved(stored).days['2026-12-24']).toEqual([3, 1, 2]);
+    expect(saved.value.days['2026-12-24']).toEqual([3, 1, 2]);
+  });
+
+  it('remembers for now what it can’t store', () => {
+    stored = null;
+    full = true;
+    keep((s) => ({ ...s, days: { '2026-12-25': [1, null, null] } }));
+    keep((s) => ({ ...s, days: { ...s.days, '2026-12-26': [2, null, null] } }));
+    full = false;
+    expect(Object.keys(saved.value.days)).toEqual(['2026-12-25', '2026-12-26']);
   });
 
   it('counts days in a row, forgiving today until it is over', () => {

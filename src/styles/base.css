@@ -256,6 +256,11 @@ input[type='range']::-moz-range-thumb {
   border-radius: 50%;
   background: var(--magenta);
 }
+/* Held at today while a stranger is being asked. */
+.timeline :disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 /* The timeline's slider runs under its bars. */
 .track input {
   top: 9px;

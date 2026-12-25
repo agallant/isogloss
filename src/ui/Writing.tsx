@@ -60,8 +60,8 @@ export function Inscribed(p: {
   page: Page;
   slot: number;
   size?: number;
-  /** Don’t read it out: working out what it says is the puzzle. */
-  secret?: boolean;
+  /** What to read out in place of the usual reading. */
+  label?: string;
 }) {
   const { script, page, slot, size = 24 } = p;
   const spelling = page.spelled[slot]!;
@@ -74,7 +74,7 @@ export function Inscribed(p: {
       width={width * k}
       height={height * k}
       role="img"
-      aria-label={p.secret ? `An inscription of ${paths.length} signs` : `Written ${transliterate(script, spelling)}`}
+      aria-label={p.label ?? `Written ${transliterate(script, spelling)}`}
     >
       {paths.map((d, i) => (
         <path key={i} d={d} />

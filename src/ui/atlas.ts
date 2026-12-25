@@ -111,11 +111,11 @@ export class Atlas {
   }
 
   /** The settled village nearest to a point, if one is close enough to mean. */
-  villageAt([x, y]: Point, reach: number, step: number): number | null {
+  villageAt([x, y]: Point, reach: number, step: number, faded?: ReadonlySet<number>): number | null {
     let best: number | null = null;
     let least = reach;
     for (const v of this.world.places.villages) {
-      if (this.world.chronicles[v.id]!.founded > step) continue;
+      if (this.world.chronicles[v.id]!.founded > step || faded?.has(v.id)) continue;
       const d = Math.hypot(v.x - x, v.y - y);
       if (d < least) {
         least = d;

@@ -5,13 +5,14 @@ import {
   type Stone,
   type Stranger,
   bestQuestions,
+  byShownLaws,
   dailySeed,
   descend,
   makePuzzle,
   starsForVillage,
   suspects,
 } from '../src/core/puzzles.ts';
-import { type Literacy, growWriting, values } from '../src/core/writing.ts';
+import { type Literacy, SILENT, growWriting, signNamer, values } from '../src/core/writing.ts';
 
 let all: { w: World; l: Literacy }[];
 beforeAll(() => {
@@ -62,6 +63,9 @@ describe('puzzles', () => {
       p.options.forEach((o, i) => {
         const explains = p.daughters.every((d) => descend(w, d.place, o).key === d.form.word.key);
         expect(explains).toBe(i === p.answer);
+        // Nor does it by the changes on show alone.
+        const seems = p.daughters.every((d) => byShownLaws(d.form, o).key === d.form.word.key);
+        expect(seems).toBe(i === p.answer);
       });
       for (const d of p.daughters) expect(formAt(w, d.place, p.slot, STEPS)).toBe(d.form);
     });
@@ -79,6 +83,19 @@ describe('puzzles', () => {
       expect(fits).toEqual([p.target]);
       expect(p.known).not.toContain(p.target);
       expect(p.options[p.answer]).toBe(p.target);
+    });
+  });
+
+  it('stone: can be read by ear, from numbered signs alone', () => {
+    each<Stone>('stone', (p, _, l) => {
+      const script = l.scripts[p.script]!;
+      const name = signNamer(script);
+      const heard = p.known.map((s) => name(p.page.spelled[s]!.letters)).join();
+      // The sign a bare vowel stands on may be new, as the puzzle explains it.
+      const carrier = script.kind === 'alphabet' ? '' : name([script.letters.findIndex((x) => x.sound === SILENT)]);
+      const parts = (text: string) => text.match(/sign \d+|mark \d+/g)!;
+      for (const x of parts(name(p.page.spelled[p.target]!.letters))) if (x !== carrier) expect(parts(heard)).toContain(x);
+      expect(new Set(p.options.map((s) => name(p.page.spelled[s]!.letters))).size).toBe(4);
     });
   });
 });

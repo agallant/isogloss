@@ -1,6 +1,6 @@
 // Service worker template; pwa/plugin.ts fills in the version and the file list at build time.
-const VERSION = "20e1d039d686";
-const FILES = ["assets/index-BHUdrHg_.js","assets/index-DD6yPUhd.css","assets/iso-sans-500-CaXYyclq.woff2","assets/iso-sans-700-CssdTFkW.woff2","assets/iso-serif-italic-B6h1Cgop.woff2","assets/iso-serif-normal-B9ijoiOa.woff2","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","icons/maskable-512.png","index.html","manifest.webmanifest"];
+const VERSION = "37a61643e7de";
+const FILES = ["assets/index-D-86skHT.js","assets/index-DNU-FK0P.css","assets/iso-sans-500-CaXYyclq.woff2","assets/iso-sans-700-CssdTFkW.woff2","assets/iso-serif-italic-B6h1Cgop.woff2","assets/iso-serif-normal-B9ijoiOa.woff2","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","icons/maskable-512.png","index.html","manifest.webmanifest"];
 
 const scope = new URL(self.registration.scope);
 // The scope is part of the name: PR previews share the origin, and so its caches, with the live

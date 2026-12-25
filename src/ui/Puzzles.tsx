@@ -504,9 +504,9 @@ async function share(day: string, stars: (number | null)[]): Promise<void> {
 export function PuzzlesPanel() {
   // Left open overnight, this must move on to the new day.
   const date = useSignal(dayOf(new Date()));
+  const look = () => (date.value = dayOf(new Date()));
   useEffect(() => {
-    const look = () => (date.value = dayOf(new Date()));
-    const timer = setInterval(look, 10_000);
+    const timer = setInterval(look, 1000);
     document.addEventListener('visibilitychange', look);
     return () => {
       clearInterval(timer);
@@ -527,7 +527,7 @@ export function PuzzlesPanel() {
         <ul class="rows">
           {PUZZLE_KINDS.map((k, i) => (
             <li key={k}>
-              <button type="button" onClick={() => start(k, day)}>
+              <button type="button" onClick={() => start(k, look())}>
                 <span>{PUZZLE_NAME[k]}</span>
                 <Stars n={stars[i] ?? null} />
               </button>
@@ -535,7 +535,7 @@ export function PuzzlesPanel() {
           ))}
         </ul>
         {next ? (
-          <button type="button" class="btn primary" onClick={() => start(next, day)}>
+          <button type="button" class="btn primary" onClick={() => (look() === day ? start(next, day) : start(PUZZLE_KINDS[0]!, look()))}>
             {stars.some((s) => s !== null) ? 'Carry on' : 'Set out'}
           </button>
         ) : (

@@ -65,6 +65,10 @@ class Layer {
   }
 }
 
+type Font = (px: number) => string;
+const serif: Font = (px) => `italic ${px}px "Isogloss Serif", serif`;
+const sans: Font = (px) => `500 ${px}px "Isogloss Sans", sans-serif`;
+
 /** Draws one world: the chart underneath, and what people speak on top. */
 export class Atlas {
   readonly chart: Chart;
@@ -277,8 +281,8 @@ export class Atlas {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    const write = (text: string, x: number, y: number, size: number, font: string, colour: string) => {
-      ctx.font = `${font.replace('$', String(size * px))}`;
+    const write = (text: string, x: number, y: number, size: number, font: Font, colour: string) => {
+      ctx.font = font(size * px);
       ctx.lineWidth = 3.4 * px;
       ctx.strokeStyle = theme.halo;
       ctx.strokeText(text, x, y);
@@ -317,12 +321,12 @@ export class Atlas {
 
     // Names of languages first: they matter most when the whole map is in view.
     if (lens.kind === 'speech') {
-      const font = 'italic $px "Isogloss Serif", serif';
+      const font = serif;
       for (const l of lens.languages) {
         if (l.villages.length < 2) continue;
         const at = middle(l.villages.map((i) => places.villages[i]!));
         const size = Math.min(25, 13 + Math.sqrt(l.villages.length) * 2.1);
-        ctx.font = font.replace('$', String(size * px));
+        ctx.font = font(size * px);
         const w = ctx.measureText(l.name).width + 8 * px;
         const h = size * 1.15 * px;
         if (!free(at[0] - w / 2, at[1] - h / 2, w, h)) continue;
@@ -336,14 +340,14 @@ export class Atlas {
     const order = [...settled].sort((a, b) => rank(a.id) - rank(b.id) || a.id - b.id);
     const words = lens.kind === 'word';
     const size = words ? 15 : 12.5;
-    const font = words ? 'italic $px "Isogloss Serif", serif' : '500 $px "Isogloss Sans", sans-serif';
+    const font = words ? serif : sans;
     for (const v of order) {
       let text: string;
       if (words) {
         const { word } = snapshotAt(chronicles[v.id]!, step)!.forms[lens.slot]!;
         text = scene.ipa ? toIpa(word) : toRoman(word);
       } else text = this.nameOf(v.id, step);
-      ctx.font = font.replace('$', String(size * px));
+      ctx.font = font(size * px);
       const w = ctx.measureText(text).width + (words ? 8 : 14) * px;
       const h = size * (words ? 1.1 : 1.45) * px;
       const spots: Point[] = [

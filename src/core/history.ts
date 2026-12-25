@@ -6,6 +6,7 @@ import {
   isC,
   isV,
   long,
+  makeWord,
   plain,
   segDistance,
   tidy,
@@ -194,7 +195,7 @@ const soundsIn = (forms: readonly Form[]) => inventoryOf(forms.map((f) => f.word
 export function adapt(w: Word, { sounds, longC, longV }: Inventory): Word {
   const s = w.s.map((x) => {
     const short = withLong(x, false);
-    if (sounds.has(short)) return (isV(x) ? longV : longC) ? x : short;
+    if (sounds.has(short)) return x;
     let best = short;
     let least = Infinity;
     for (const y of sounds) {
@@ -207,7 +208,9 @@ export function adapt(w: Word, { sounds, longC, longV }: Inventory): Word {
     }
     return best;
   });
-  return tidy(s, w.stress);
+  // Two sounds that became one count as long, so length comes last.
+  const whole = tidy(s, w.stress);
+  return makeWord(whole.s.map((x) => ((isV(x) ? longV : longC) ? x : withLong(x, false))), whole.stress);
 }
 
 /** The ending most nouns (or verbs) use, if there is a clear winner. */

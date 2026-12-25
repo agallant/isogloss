@@ -176,10 +176,12 @@ describe('history', () => {
           const alone =
             after.forms.includes(f) &&
             c.waves.filter((x) => x.step === step).length < 2 &&
-            after.forms.every((g) => g === f || g.step !== step || g.prev === f);
+            after.forms.every((g) => g === f || g.step !== step || g.prev === f || (how === How.Inflect && g === prev));
           if (!alone || !before) continue;
           if (how === How.Inflect || how === How.Level) {
-            const end = productiveEnding(before.forms, SLOTS[after.forms.indexOf(f)]!.form as 'plural' | 'past')!;
+            // A word is inflected afresh right after it is replaced, so the new base was there already.
+            const forms = before.forms.map((g, i) => (after.forms[i] === prev ? prev! : g));
+            const end = productiveEnding(forms, SLOTS[after.forms.indexOf(f)]!.form as 'plural' | 'past')!;
             expect(join(prev!.word, end).key).toBe(word.key);
           } else {
             const known = inventoryOf(before.forms.map((g) => g.word));
@@ -189,7 +191,7 @@ describe('history', () => {
         made.set(how, (made.get(how) ?? 0) + 1);
       }
     }
-    for (const how of [How.Compound, How.Shift, How.Loan, How.Spread, How.Level]) {
+    for (const how of [How.Compound, How.Shift, How.Loan, How.Spread, How.Inflect, How.Level]) {
       expect(made.get(how) ?? 0, `kind ${how}`).toBeGreaterThan(20);
     }
   });
@@ -201,6 +203,10 @@ describe('history', () => {
     expect(say('ˈkʷã', 'ˈkasu')).toBe('ka');
     expect(say('ˈpaːta', 'ˈpata')).toBe('ˈpata');
     expect(say('ˈpaːta', 'ˈpata', 'ˈsiː')).toBe('ˈpaːta');
+    // Different sounds may become the same one, which is long only where there are long ones.
+    expect(say('ˈapʰpa', 'ˈpata')).toBe('ˈapa');
+    expect(say('ˈapʰpa', 'ˈpata', 'ˈitːi')).toBe('ˈapːa');
+    expect(say('ˈpaãta', 'ˈpata')).toBe('ˈpata');
   });
 
   it('says a wave reached a village only if its word did, and never before the village was there', () => {

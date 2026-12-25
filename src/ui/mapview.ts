@@ -32,8 +32,8 @@ export class MapView {
   /** Paints the map; the context is already in world units. */
   draw: (ctx: CanvasRenderingContext2D, px: number) => void = () => {};
   onTap: (at: Point, px: number) => void = () => {};
-  /** When set, one-finger drags go here instead of panning. */
-  onDraw: ((at: Point, phase: 'start' | 'move' | 'end') => void) | null = null;
+  /** When set, one-finger drags go here instead of panning. A pinch or an interruption cancels one. */
+  onDraw: ((at: Point, phase: 'start' | 'move' | 'end' | 'cancel') => void) | null = null;
   background = '#eef4f5';
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -189,7 +189,7 @@ export class MapView {
       this.onDraw?.(this.toWorld(at.x, at.y), 'start');
     } else {
       this.moved = Infinity; // A second finger means a pinch, never a tap.
-      if (this.pointers.size === 2) this.onDraw?.(this.toWorld(at.x, at.y), 'end');
+      if (this.pointers.size === 2) this.onDraw?.(this.toWorld(at.x, at.y), 'cancel');
     }
   }
 
@@ -218,7 +218,7 @@ export class MapView {
     this.pointers.delete(e.pointerId);
     if (!solo) return;
     const world = this.toWorld(at.x, at.y);
-    if (this.onDraw) this.onDraw(world, 'end');
+    if (this.onDraw) this.onDraw(world, completed ? 'end' : 'cancel');
     else if (completed && this.moved <= 8) this.onTap(world, 1 / this.scale);
   }
 

@@ -2,12 +2,15 @@ import { effect, useSignal } from '@preact/signals';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { SLOTS } from '../core/concepts.ts';
 import { STEPS, STEP_YEARS } from '../core/history.ts';
+import type { Point } from '../core/terrain.ts';
 import { PanelBody, panelTitle } from './Panels.tsx';
+import { finishWalk, pen, walkScene } from './Walk.tsx';
 import { Atlas, type Lens } from './atlas.ts';
 import { MapView } from './mapview.ts';
 import {
   type Panel,
   closePanel,
+  drawing,
   go,
   goBack,
   growWorld,
@@ -31,11 +34,12 @@ import {
   time,
   world,
 } from './store.ts';
+import { hush } from './sound.ts';
 import { chartTheme, isDark } from './theme.ts';
 import { updateReady } from './update.ts';
 
 function lensFor(p: Panel | null): Lens {
-  if (p?.kind === 'word') return { kind: 'word', slot: p.slot };
+  if (p?.kind === 'word' || p?.kind === 'walk') return { kind: 'word', slot: p.slot };
   if (p?.kind === 'wave') {
     const wave = world.value?.waves.find((w) => w.id === p.id);
     if (wave) return { kind: 'wave', wave };
@@ -95,6 +99,7 @@ export function App() {
         selected: selectedPlace(panel.peek()),
         ipa: ipaFirst.peek(),
         dark: isDark.peek(),
+        ...walkScene(),
       });
     };
     map.onTap = (at, px) => {
@@ -106,7 +111,32 @@ export function App() {
       else open({ kind: 'village', id: hit });
     };
 
+    /** The stroke being drawn; null between strokes, and after one was cancelled. */
+    let line: Point[] | null = null;
     const stops = [
+      effect(() => {
+        line = null;
+        pen.value = [];
+        map.onDraw = drawing.value
+          ? (at, phase) => {
+              if (phase === 'start') line = [];
+              else if (phase === 'cancel') line = null;
+              line?.push(at);
+              pen.value = [...(line ?? [])];
+              if (line && phase === 'end') finishWalk(line);
+            }
+          : null;
+      }),
+      effect(() => {
+        if (panel.value?.kind !== 'walk') drawing.value = false;
+        // Drawing needs the map in view.
+        if (drawing.value) tall.value = false;
+      }),
+      effect(() => {
+        // What was being said belongs to what was on show, and to its year.
+        void [world.value, panel.value, step.value];
+        hush();
+      }),
       effect(() => {
         const w = world.value;
         atlas = w ? new Atlas(w) : null;
@@ -115,6 +145,7 @@ export function App() {
       effect(() => {
         // Everything the picture depends on.
         void [world.value, time.value, languagesNow.value, ipaFirst.value, panel.value];
+        void [walkScene(), drawing.value];
         map.background = chartTheme.value.sea;
         map.invalidate();
       }),
@@ -235,7 +266,7 @@ export function App() {
 
 function ScrollBody({ panel: p }: { panel: Panel }) {
   const box = useRef<HTMLDivElement>(null);
-  const id = p.kind === 'word' ? `word${p.slot}` : JSON.stringify(p);
+  const id = p.kind === 'word' ? `word${p.slot}` : p.kind === 'walk' ? 'walk' : JSON.stringify(p);
   useEffect(() => box.current?.scrollTo(0, 0), [id]);
   return (
     <div ref={box} class="panel-body" tabIndex={0} role="region" aria-label={panelTitle(p)}>
@@ -247,7 +278,7 @@ function ScrollBody({ panel: p }: { panel: Panel }) {
 function mapLabel(p: Panel | null): string {
   if (!world.value) return 'Map of the island, still being drawn';
   const what =
-    p?.kind === 'word'
+    p?.kind === 'word' || p?.kind === 'walk'
       ? `how people say ${SLOTS[p.slot]!.gloss}`
       : p?.kind === 'wave'
         ? `how far “${panelTitle(p)}” has spread`

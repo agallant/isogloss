@@ -14,7 +14,7 @@ import {
 describe('phonology', () => {
   it('reads and writes IPA', () => {
     for (const ipa of ['ˈpater', 'kaˈpitan', 'ˈtʃaːm', 'ˈkʷõt', 'pʰá', 'ɲà', 'ˈnotːe', 'esˈkutu', 'ça']) {
-      expect(toIpa(parse(ipa))).toBe(toIpa(parse(toIpa(parse(ipa)))));
+      expect(parse(toIpa(parse(ipa))).key).toBe(parse(ipa).key);
     }
     expect(toIpa(parse('paˈter'))).toBe('paˈter');
     expect(toIpa(parse('notte'))).toBe('ˈnotːe');

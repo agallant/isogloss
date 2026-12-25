@@ -114,9 +114,12 @@ class Site {
   get afterVowel(): boolean {
     return this.prev !== undefined && isV(this.prev);
   }
-  /** Closes its syllable: before a consonant it can't share an onset with, or word-final. */
+  /**
+   * Closes its syllable, alone or with others: somewhere after a vowel, and word-final or before
+   * a consonant it can't share an onset with.
+   */
   get coda(): boolean {
-    if (!this.afterVowel) return false;
+    if (!isC(this.x) || !this.w.s.slice(0, this.i).some(isV)) return false;
     if (this.final) return true;
     return this.beforeConsonant && !goodOnset(this.x, this.next!);
   }
@@ -789,8 +792,10 @@ export const LAWS: Law[] = [
     weight: 2.8,
     run: (w) =>
       map(w, (a) => {
-        if (a.x === S.j && is(a.prev, 'k', 'ɡ') && a.beforeVowel) return null;
-        return is(a.x, 'k', 'ɡ') && sec(a.x) !== Sec.Labial && front(a.next)
+        // Rounded kʷ and ɡʷ hold out, and keep their y.
+        const soft = (x?: Seg) => is(x, 'k', 'ɡ') && sec(x!) !== Sec.Labial;
+        if (a.x === S.j && soft(a.prev) && a.beforeVowel) return null;
+        return soft(a.x) && front(a.next)
           ? withManner(withPlace(withVoice(withSec(a.x, 0), softVoice(a.x)), Place.Postalveolar), Manner.Affricate)
           : undefined;
       }),
@@ -890,7 +895,7 @@ export const LAWS: Law[] = [
     run: (w) =>
       map(w, (a) =>
         a.afterVowel && isStop(a.x) && a.next !== undefined && isObstruent(a.next) && !long(a.next)
-          ? withVoice(a.next, softVoice(a.next))
+          ? a.next
           : undefined,
       ),
   },

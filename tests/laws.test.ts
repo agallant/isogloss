@@ -29,6 +29,21 @@ describe('sound laws', () => {
     expect(run('velar-palatal', 'ˈkanto')).toBe(toIpa(parse('ˈkanto')));
   });
 
+  it('knows the end of a syllable from its middle, even after another consonant', () => {
+    expect(run('glottal-coda', 'ˈkant')).toBe(toIpa(parse('ˈkanʔ')));
+    expect(run('l-vocal', 'ˈkarl')).toBe(toIpa(parse('ˈkarw')));
+    expect(run('l-vocal', 'ˈplata')).toBe(toIpa(parse('ˈplata')));
+  });
+
+  it('swallows a y only where the consonant softens', () => {
+    expect(run('velar-palatal', 'ˈkja')).toBe(toIpa(parse('ˈtʃa')));
+    expect(run('velar-palatal', 'ˈkʷja')).toBe(toIpa(parse('ˈkʷja')));
+  });
+
+  it('doubles a breathy stop whole', () => {
+    expect(run('geminate', 'ˈaktʰa')).toBe(toIpa(parse('ˈatʰːa')));
+  });
+
   it('keeps umlaut to vowels that see an i', () => {
     expect(run('umlaut', 'ˈmuːsi')).toBe(toIpa(parse('ˈmyːsi')));
     expect(run('umlaut', 'ˈmuːs')).toBe(toIpa(parse('ˈmuːs')));

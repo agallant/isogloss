@@ -33,6 +33,17 @@ describe('phonology', () => {
     expect(parse('pata').key).toBe(parse('ˈpata').key);
   });
 
+  it('refuses marks that belong to the other class of sound', () => {
+    for (const bad of ['aʰ', 'aʷ', 'ñ', 'ń']) expect(() => parse(bad)).toThrow('Misplaced mark');
+    expect(toIpa(parse('ãː'))).toBe(toIpa(parse('ãː')));
+  });
+
+  it('spells out breath along with rounding, and leaves nothing extra', () => {
+    expect(toRoman(parse('kʷʰa'))).toBe('khwa');
+    expect(toRoman(parse('kʷa'))).toBe('kwa');
+    expect(capitalised(parse('ʔː'))).toBe(toRoman(parse('ʔː')));
+  });
+
   it('splits syllables', () => {
     const w = parse('ˈkapitan');
     expect(syllables(w)).toEqual([0, 2, 4]);

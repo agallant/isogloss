@@ -238,6 +238,10 @@ export function parse(ipa: string): Word {
     }
     if (last >= 0) {
       const prev = s[last]!;
+      // The same bits mean other things for the other class of sound.
+      if (isV(prev) ? /[ʰʲʷ]/.test(ch) : /[\u0300\u0301\u0303]/.test(ch)) {
+        throw new Error(`Misplaced mark after "${segIpa(prev)}" in "${ipa}"`);
+      }
       const marked =
         ch === 'ː'
           ? withLong(prev, true)
@@ -362,7 +366,8 @@ export function toRoman(w: Word): string {
     const prev = w.s[i - 1];
     if (prev !== undefined && isC(prev) && r === 'h' && /[tdksgcz]$/.test(out)) out += '’';
     const mark =
-      sec(x) === Sec.Labial ? 'w' : sec(x) === Sec.Palatal ? 'y' : voice(x) === Voice.Aspirated ? 'h' : '';
+      (voice(x) === Voice.Aspirated ? 'h' : '') +
+      (sec(x) === Sec.Labial ? 'w' : sec(x) === Sec.Palatal ? 'y' : '');
     out += (long(x) ? r[0]! : '') + r + mark;
   });
   return out.normalize('NFC');
@@ -371,6 +376,7 @@ export function toRoman(w: Word): string {
 export function capitalised(w: Word): string {
   const text = toRoman(w);
   const first = [...text].findIndex((c) => c !== '’');
+  if (first < 0) return text;
   return text.slice(0, first) + text.charAt(first).toUpperCase() + text.slice(first + 1);
 }
 

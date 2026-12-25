@@ -1,5 +1,5 @@
 import { CORE, NAME_SLOT } from './concepts.ts';
-import { type World, snapshotAt, stockAt } from './history.ts';
+import { type Form, type World, snapshotAt, stockAt } from './history.ts';
 import { type Word, capitalised, wordDistance } from './phon.ts';
 
 /** How alike the speech of every two villages is, from 0 to 1; NaN where a village is unsettled. */
@@ -23,23 +23,52 @@ export function wordLikeness(a: Word, b: Word): number {
 
 /** Compares the 48 most stable words, counting only pairs that share an origin. */
 export function likeness(world: World, step: number): Likeness {
+  const run = likenessSlices(world, step);
+  for (;;) {
+    const r = run.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** The same, one word at a time, so it can be spread over frames while time plays. */
+export function* likenessSlices(world: World, step: number): Generator<void, Likeness> {
   const n = world.chronicles.length;
-  const at = new Float32Array(n * n).fill(NaN);
+  const at = new Float32Array(n * n);
   const snaps = world.chronicles.map((c) => snapshotAt(c, step)?.forms ?? null);
-  for (let a = 0; a < n; a++) {
-    const fa = snaps[a];
-    if (!fa) continue;
-    at[a * n + a] = 1;
-    for (let b = a + 1; b < n; b++) {
-      const fb = snaps[b];
-      if (!fb) continue;
-      let sum = 0;
-      for (const slot of CORE) {
-        const x = fa[slot]!;
-        const y = fb[slot]!;
-        if (x.ety === y.ety) sum += wordLikeness(x.word, y.word);
+  const kind = new Int32Array(n);
+  for (const slot of CORE) {
+    // Most villages share a form with others, so compare the distinct forms, not the villages.
+    const ids = new Map<string, number>();
+    const distinct: Form[] = [];
+    for (let v = 0; v < n; v++) {
+      const form = snaps[v]?.[slot];
+      if (!form) continue;
+      const key = `${form.ety}:${form.word.key}`;
+      let id = ids.get(key);
+      if (id === undefined) {
+        id = distinct.push(form) - 1;
+        ids.set(key, id);
       }
-      at[a * n + b] = at[b * n + a] = sum / CORE.length;
+      kind[v] = id;
+    }
+    const d = distinct.length;
+    const table = new Float32Array(d * d);
+    for (let a = 0; a < d; a++) {
+      for (let b = a; b < d; b++) {
+        if (distinct[a]!.ety !== distinct[b]!.ety) continue;
+        table[a * d + b] = table[b * d + a] = wordLikeness(distinct[a]!.word, distinct[b]!.word);
+      }
+    }
+    for (let a = 0; a < n; a++) {
+      const row = kind[a]! * d;
+      for (let b = a; b < n; b++) at[a * n + b]! += table[row + kind[b]!]!;
+    }
+    yield;
+  }
+  for (let a = 0; a < n; a++) {
+    for (let b = a; b < n; b++) {
+      const v = snaps[a] && snaps[b] ? at[a * n + b]! / CORE.length : NaN;
+      at[a * n + b] = at[b * n + a] = v;
     }
   }
   return { n, at };
@@ -194,28 +223,39 @@ export function makePalette(world: World, endStep: number): Palette {
     return row;
   });
   const mean = new Float32Array(m);
-  for (const row of has) row.forEach((v, k) => (mean[k]! += v / n));
+  for (const row of has) for (let k = 0; k < m; k++) mean[k]! += row[k]! / n;
+  const off = has.map((row) => row.map((v, k) => v - mean[k]!));
+  // How much each two villages have in common. There are far fewer villages than innovations,
+  // so the directions are found among villages and then carried over.
+  const common = off.map((a) =>
+    off.map((b) => {
+      let dot = 0;
+      for (let k = 0; k < m; k++) dot += a[k]! * b[k]!;
+      return dot;
+    }),
+  );
 
-  // Leading directions, by power iteration on the covariance.
+  // Leading directions, by power iteration.
+  const found: number[][] = [];
   const axes: Float32Array[] = [];
   for (let a = 0; a < 3; a++) {
-    let dir = Float32Array.from({ length: m }, (_, k) => Math.sin(k * 12.9898 + a * 78.233) + 0.01);
-    for (let round = 0; round < 40; round++) {
-      const next = new Float32Array(m);
-      for (const row of has) {
-        let dot = 0;
-        for (let k = 0; k < m; k++) dot += (row[k]! - mean[k]!) * dir[k]!;
-        for (let k = 0; k < m; k++) next[k]! += dot * (row[k]! - mean[k]!);
-      }
-      for (const old of axes) {
-        let dot = 0;
-        for (let k = 0; k < m; k++) dot += next[k]! * old[k]!;
-        for (let k = 0; k < m; k++) next[k]! -= dot * old[k]!;
+    let dir = common.map((_, v) => Math.sin(v * 12.9898 + a * 78.233) + 0.01);
+    for (let round = 0; round < 60; round++) {
+      const next = common.map((row) => row.reduce((sum, c, v) => sum + c * dir[v]!, 0));
+      for (const old of found) {
+        const dot = next.reduce((sum, x, v) => sum + x * old[v]!, 0);
+        for (let v = 0; v < n; v++) next[v]! -= dot * old[v]!;
       }
       const size = Math.hypot(...next) || 1;
-      dir = next.map((v) => v / size);
+      dir = next.map((x) => x / size);
     }
-    axes.push(dir);
+    found.push(dir);
+    const axis = new Float32Array(m);
+    off.forEach((row, v) => {
+      for (let k = 0; k < m; k++) axis[k]! += row[k]! * dir[v]!;
+    });
+    const size = Math.sqrt(axis.reduce((sum, x) => sum + x * x, 0)) || 1;
+    axes.push(axis.map((x) => x / size));
   }
   const centre = axes.map((dir) => dir.reduce((sum, d, k) => sum + d * mean[k]!, 0));
   // Scale each axis by its typical spread, so the colour wheel is used all the way round.

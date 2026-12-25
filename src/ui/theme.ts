@@ -1,3 +1,5 @@
+import { computed, signal } from '@preact/signals';
+
 /** Canvas colours, after printed nautical charts: white water, blue shoals, buff land, magenta notes. */
 export interface ChartTheme {
   dark: boolean;
@@ -39,12 +41,7 @@ const night: ChartTheme = {
 };
 
 const query = matchMedia('(prefers-color-scheme: dark)');
+export const isDark = signal(query.matches);
+query.addEventListener('change', () => (isDark.value = query.matches));
 
-export function chartTheme(): ChartTheme {
-  return query.matches ? night : day;
-}
-
-export function onThemeChange(run: () => void): () => void {
-  query.addEventListener('change', run);
-  return () => query.removeEventListener('change', run);
-}
+export const chartTheme = computed<ChartTheme>(() => (isDark.value ? night : day));

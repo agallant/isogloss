@@ -151,8 +151,17 @@ const NAMING: Record<Setting, string[]> = {
 const NAME_HEADS = ['village', 'house', 'field', 'road', 'stone', 'market', 'water', 'fire'];
 const NAME_ADJS = ['old', 'new', 'big', 'white', 'black', 'red', 'green', 'high', 'long'];
 
+/** A word in use, with what each sound law makes of it, as far as anyone has found out. */
+interface Known extends Word {
+  after: (Known | undefined)[];
+  /** How alike it is to the words it has been compared with. */
+  near: Map<Known, number>;
+}
+
 interface State {
   forms: Form[];
+  /** The word of each form. */
+  words: Known[];
   syntax: Syntax;
   held: Set<number>;
   /** Recent arrivals, for passing on. */
@@ -181,8 +190,11 @@ export interface Inventory {
 
 export function inventoryOf(words: Iterable<Word>): Inventory {
   const out: Inventory = { sounds: new Set(), longC: false, longV: false };
+  const seen = new Uint8Array(1 << 13);
   for (const w of words) {
     for (const x of w.s) {
+      if (seen[x]) continue;
+      seen[x] = 1;
       out.sounds.add(withLong(x, false));
       if (long(x)) out[isV(x) ? 'longV' : 'longC'] = true;
     }
@@ -229,6 +241,23 @@ export function productiveEnding(forms: readonly Form[], form: 'plural' | 'past'
   let top: { n: number; end: Seg[] } | null = null;
   for (const v of votes.values()) if (!top || v.n > top.n) top = v;
   return top && top.n >= 4 ? top.end : null;
+}
+
+/** Plurals and pasts that are neither their base with something added nor what the live ending makes. */
+export function irregulars(forms: readonly Form[]): { base: number; slot: number }[] {
+  const live = {
+    plural: productiveEnding(forms, 'plural'),
+    past: productiveEnding(forms, 'past'),
+  };
+  return INFLECTED.flatMap((slot, base) => {
+    if (slot < 0) return [];
+    const from = forms[base]!.word;
+    const word = forms[slot]!.word;
+    if (from.s.every((x, i) => word.s[i] === x)) return [];
+    const end = live[SLOTS[slot]!.form as 'plural' | 'past'];
+    // The live ending can wear away the last sound of the base, and is no less regular for it.
+    return end && join(from, end).key === word.key ? [] : [{ base, slot }];
+  });
 }
 
 /** The most sounds in a newly made compound. */
@@ -290,8 +319,22 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
   let etyCount = 0;
 
   const roll = (...what: number[]) => chance(seed, ...what);
+  // Neighbours share most of their words, so the same law meets the same word again and again.
+  // Each distinct word is one object here, and carries what every law so far has made of it.
+  const lawIndex = new Map(LAWS.map((l, i) => [l, i]));
+  const interned = new Map<string, Known>();
+  const known = (w: Word): Known => {
+    let k = interned.get(w.key);
+    if (!k) {
+      k = { s: w.s, stress: w.stress, key: w.key, after: new Array<undefined>(LAWS.length).fill(undefined), near: new Map() };
+      interned.set(w.key, k);
+    }
+    return k;
+  };
+  const outcome = (law: number, w: Known): Known => (w.after[law] ??= known(LAWS[law]!.run(w)));
   const setForm = (st: State, slot: number, form: Form) => {
     st.forms[slot] = form;
+    st.words[slot] = known(form.word);
     st.dirty = true;
     st.inventory = null;
   };
@@ -321,6 +364,7 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
     forms[NAME_SLOT] = nameVillage(v, forms, step);
     states[v.id] = {
       forms,
+      words: forms.map((f) => known(f.word)),
       syntax: from.syntax,
       held: new Set(from.held),
       fresh: [...from.fresh],
@@ -344,6 +388,7 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
     const rng = new Rng(seed, 52, k);
     states[o] = {
       forms,
+      words: forms.map((f) => known(f.word)),
       syntax: { order: rng.pick(['SOV', 'SOV', 'SVO', 'SVO', 'VSO']), adjFirst: rng.bool(0.5) },
       held: new Set(),
       fresh: [],
@@ -355,23 +400,22 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
   });
 
   // ── Ways of speaking ─────────────────────────────────────────────────────────────────────
-  // Neighbours share most of their words, so the same law meets the same word again and again.
-  const outcomes = new Map<string, Map<string, Word>>(LAWS.map((l) => [l.id, new Map()]));
-  const outcome = (law: Law, w: Word): Word => {
-    const seen = outcomes.get(law.id)!;
-    let r = seen.get(w.key);
-    if (!r) seen.set(w.key, (r = law.run(w)));
-    return r;
-  };
   const applyLaw = (place: number, wave: Wave, step: number): number => {
     const st = states[place]!;
+    const law = lawIndex.get(wave.law!)!;
     let hits = 0;
-    for (let i = 0; i < st.forms.length; i++) {
+    for (let i = 0; i < st.words.length; i++) {
+      const was = st.words[i]!;
+      const word = outcome(law, was);
+      if (word === was) continue;
       const old = st.forms[i]!;
-      const word = outcome(wave.law!, old.word);
-      if (word.key === old.word.key) continue;
       hits++;
-      setForm(st, i, { word, ety: old.ety, how: How.Law, step, place, prev: old, wave });
+      st.words[i] = word;
+      st.forms[i] = { word, ety: old.ety, how: How.Law, step, place, prev: old, wave };
+    }
+    if (hits > 0) {
+      st.dirty = true;
+      st.inventory = null;
     }
     return hits;
   };
@@ -393,10 +437,10 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
     const tried: Law[] = [];
     const scores: number[] = [];
     const base = LAWS.map((l) => l.weight);
-    const sample: Word[] = [];
-    for (let i = 0; i < CONCEPTS.length; i += 2) sample.push(st.forms[i]!.word);
+    const sample: Known[] = [];
+    for (let i = 0; i < CONCEPTS.length; i += 3) sample.push(st.words[i]!);
     const meanLength = sample.reduce((a, w) => a + w.s.length, 0) / sample.length;
-    for (let k = 0; k < 14; k++) {
+    for (let k = 0; k < 11; k++) {
       const i = rng.weighted(base);
       if (i < 0) break;
       base[i] = 0;
@@ -406,17 +450,17 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
       const before = new Set<string>();
       const after = new Set<string>();
       for (const w of sample) {
-        const r = outcome(law, w);
+        const r = outcome(i, w);
         before.add(w.key);
         after.add(r.key);
-        if (r.key !== w.key) hits++;
+        if (r !== w) hits++;
         shrink += w.s.length - r.s.length;
       }
       if (hits === 0) continue;
       const share = hits / sample.length;
       let score = law.weight * Math.min(1, share * 9) * (share > 0.45 ? 0.45 : 1);
       // Changes that would make many words sound the same rarely take hold.
-      score *= Math.exp(-(before.size - after.size) * 0.55);
+      score *= Math.exp(-(before.size - after.size) * 0.8);
       // Nor do short words keep shrinking, or long ones keep growing, for ever.
       const drift = (shrink / sample.length) * (meanLength < 4 ? 5 - meanLength : 0.6);
       score *= Math.exp(-Math.max(0, drift) * 5);
@@ -507,14 +551,13 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
   // ── How well neighbours understand each other ────────────────────────────────────────────
   const closeness = new Map<number, number>();
   const pair = (a: number, b: number) => (a < b ? a * n + b : b * n + a);
-  const memo = new Map<string, number>();
-  const alike = (a: Word, b: Word): number => {
-    if (a.key === b.key) return 1;
-    const key = a.key < b.key ? `${a.key}|${b.key}` : `${b.key}|${a.key}`;
-    let d = memo.get(key);
+  const alike = (a: Known, b: Known): number => {
+    if (a === b) return 1;
+    let d = a.near.get(b);
     if (d === undefined) {
       d = 1 - wordDistance(a, b);
-      memo.set(key, d);
+      a.near.set(b, d);
+      b.near.set(a, d);
     }
     return d;
   };
@@ -525,7 +568,7 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
     for (let k = 0; k < CORE.length; k += 2) {
       const x = fa[CORE[k]!]!;
       const y = fb[CORE[k]!]!;
-      if (x.ety === y.ety) sum += alike(x.word, y.word);
+      if (x.ety === y.ety) sum += alike(states[a]!.words[CORE[k]!]!, states[b]!.words[CORE[k]!]!);
     }
     return sum / Math.ceil(CORE.length / 2);
   };
@@ -601,12 +644,15 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
         const other = states[c.to];
         if (!other) continue;
         const kin = affinity(v.id, c.to);
+        const likely = c.weight * Math.max(TUNING.catchSound, TUNING.catchWord) * (0.015 + 0.985 * kin);
         for (const { wave } of news[c.to]!) {
-          if (st.held.has(wave.id)) continue;
+          // The dice are cheaper than the memory, and most of the time they say no.
+          const luck = roll(66, step, v.id, wave.id);
+          if (luck >= likely || st.held.has(wave.id)) continue;
           const catching = wave.kind === 'sound' ? TUNING.catchSound : TUNING.catchWord;
           // Strangers' ways of pronouncing rarely rub off, but it happens.
           const p = c.weight * catching * (0.015 + 0.985 * kin);
-          if (roll(66, step, v.id, wave.id) >= p) continue;
+          if (luck >= p) continue;
           if (wave.kind === 'sound') {
             if (applyLaw(v.id, wave, step) === 0) continue;
           } else if (wave.kind === 'word') {
@@ -691,6 +737,7 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
     const mine = st.forms;
     const inv = soundsIn(src.forms);
     st.forms = [...src.forms];
+    st.words = [...src.words];
     const keep = (slot: number) => {
       const old = mine[slot]!;
       setForm(st, slot, {
@@ -726,6 +773,11 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
     takeovers.push({ step, place, from });
   }
 
+  // Only the words themselves are needed from here on.
+  for (const k of interned.values()) {
+    k.after = [];
+    k.near.clear();
+  }
   return {
     seed,
     terrain,

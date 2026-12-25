@@ -22,6 +22,7 @@ import {
   threshold,
   untouched,
   world,
+  worldLink,
 } from './store.ts';
 
 const KINDS: [EditKind, string, string][] = [
@@ -38,7 +39,9 @@ const DID: Record<EditKind, string> = {
 const COMMON = 'water eye sun night mother two house king fire dog'.split(' ').map(slotOf);
 
 const tool = signal<EditKind>('ridge');
-const sketch = signal<Point[] | null>(null);
+const drawn = signal<{ line: Point[]; on: string } | null>(null);
+/** The line drawn but not yet acted on. One drawn on another island means nothing here. */
+const sketched = () => (drawn.value?.on === worldLink() ? drawn.value.line : null);
 /** Whether the map shows what changed, rather than the languages. */
 export const compare = signal(true);
 
@@ -46,12 +49,12 @@ export function finishSketch(line: Point[]): void {
   drawing.value = false;
   const tidy = tidyLine(line);
   // A dab isn’t a mountain range.
-  sketch.value = tidy.length > 1 && lengthOf(tidy) > 60 ? tidy : null;
+  drawn.value = tidy.length > 1 && lengthOf(tidy) > 60 ? { line: tidy, on: worldLink() } : null;
 }
 
 export function sketchScene() {
   if (panel.value?.kind !== 'whatif') return {};
-  const route = drawing.value ? pen.value : sketch.value;
+  const route = drawing.value ? pen.value : sketched();
   return route ? { route } : {};
 }
 
@@ -59,9 +62,10 @@ const when = () => Math.min(EDIT_STEPS.max, Math.max(EDIT_STEPS.min, step.value)
 
 export function WhatIfPanel() {
   const at = when();
+  const line = sketched();
   const verb = KINDS.find(([k]) => k === tool.value)![2];
   const grow = (list: readonly Edit[]) => {
-    sketch.value = null;
+    drawn.value = null;
     compare.value = true;
     growWorld(seed.value, { edits: list, step: STEPS, panels: [{ kind: 'whatif' }] });
   };
@@ -97,19 +101,19 @@ export function WhatIfPanel() {
           <div class="chips above">
             <button
               type="button"
-              class={`btn${sketch.value ? '' : ' primary'}`}
+              class={`btn${line ? '' : ' primary'}`}
               onClick={() => {
-                sketch.value = null;
+                drawn.value = null;
                 drawing.value = true;
               }}
             >
-              {sketch.value ? 'Draw it again' : 'Draw it on the map'}
+              {line ? 'Draw it again' : 'Draw it on the map'}
             </button>
-            {sketch.value && (
+            {line && (
               <button
                 type="button"
                 class="btn primary"
-                onClick={() => grow([...edits.value, { kind: tool.value, step: at, line: sketch.value! }])}
+                onClick={() => grow([...edits.value, { kind: tool.value, step: at, line }])}
               >
                 Let history run from {at * STEP_YEARS}
               </button>

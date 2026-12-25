@@ -1,7 +1,7 @@
 import { useSignal } from '@preact/signals';
 import { STEPS } from '../core/history.ts';
 import { Section } from './Word.tsx';
-import { type Kept, keep, merge, parseSaved, saved } from './saves.ts';
+import { type Kept, MAX_NOTE, keep, merge, parseCopy, saved } from './saves.ts';
 import { edits, growWorld, ipaFirst, languagesNow, linkFor, open, openLink, randomSeed, seed, worldLink } from './store.ts';
 
 const keepWorlds = (change: (list: Kept[]) => Kept[]) => keep((s) => ({ ...s, worlds: change(s.worlds) }));
@@ -39,15 +39,14 @@ export function WorldPanel() {
     const chosen = input.files?.[0];
     input.value = '';
     if (!chosen) return;
-    const text = await chosen.text();
-    if (!text.includes('"version"')) {
+    const other = parseCopy(await chosen.text().catch(() => ''));
+    if (!other) {
       said.value = 'That file isn’t an Isogloss notebook.';
       return;
     }
-    const other = parseSaved(text);
     keep((s) => merge(s, other));
-    const n = other.worlds.length;
-    said.value = `Added ${n} ${n === 1 ? 'world' : 'worlds'} and the results of ${Object.keys(other.days).length} days.`;
+    const [n, days] = [other.worlds.length, Object.keys(other.days).length];
+    said.value = `Added ${n} ${n === 1 ? 'world' : 'worlds'} and the results of ${days} ${days === 1 ? 'day' : 'days'}.`;
   };
 
   return (
@@ -78,7 +77,7 @@ export function WorldPanel() {
                 rows={4}
                 value={mine.note}
                 onInput={(e) => {
-                  const note = e.currentTarget.value.slice(0, 5000);
+                  const note = e.currentTarget.value.slice(0, MAX_NOTE);
                   keepWorlds((list) => list.map((x) => (x.link === link ? { ...x, note } : x)));
                 }}
               />

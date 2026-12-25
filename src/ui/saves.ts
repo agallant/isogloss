@@ -20,6 +20,8 @@ export interface Kept {
 }
 
 const KEY = 'isogloss';
+/** Long enough never to matter, even after joining the notes of several copies. */
+export const MAX_NOTE = 100_000;
 /** A link within the app, and nothing else. */
 const LINK = /^#w=\d{1,6}[\w=&.-]*$/;
 const empty = (): Saved => ({ version: 1, days: {}, worlds: [], last: '', ipa: false });
@@ -44,7 +46,7 @@ export function parseSaved(text: string | null): Saved {
     out.worlds.push({
       link,
       title: typeof title === 'string' ? title.slice(0, 100) : link,
-      note: typeof note === 'string' ? note.slice(0, 5000) : '',
+      note: typeof note === 'string' ? note.slice(0, MAX_NOTE) : '',
     });
   }
   if (typeof days === 'object' && days !== null) {
@@ -57,6 +59,16 @@ export function parseSaved(text: string | null): Saved {
     }
   }
   return out;
+}
+
+/** Reads a copy saved to a file; null if it is something else. */
+export function parseCopy(text: string): Saved | null {
+  try {
+    const raw = JSON.parse(text) as Partial<Saved> | null;
+    return raw?.version === 1 && Array.isArray(raw.worlds) ? parseSaved(text) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Adds what another copy knows, without losing anything that is here. */

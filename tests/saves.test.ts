@@ -11,7 +11,7 @@ vi.stubGlobal('localStorage', {
 });
 let tell: (e: { key: string | null; newValue: string | null }) => void = () => {};
 vi.stubGlobal('addEventListener', (_: string, hear: typeof tell) => (tell = hear));
-const { dayOf, keep, merge, parseSaved, saved, streak } = await import('../src/ui/saves.ts');
+const { dayOf, keep, merge, parseCopy, parseSaved, saved, streak } = await import('../src/ui/saves.ts');
 
 describe('saved progress', () => {
   it('survives a round trip', () => {
@@ -121,6 +121,14 @@ describe('saved progress', () => {
     expect(both.worlds.map((x) => [x.link, x.note])).toEqual([['#w=1', 'a\nb'], ['#w=2', ''], ['#w=3', 'c']]);
     // Loading the same copy twice changes nothing more.
     expect(merge(both, other)).toEqual(both);
+  });
+
+  it('keeps long joined notes whole, and refuses files that are something else', () => {
+    const s = { ...parseSaved(null), worlds: [{ link: '#w=1', title: 'Long', note: 'x'.repeat(12_000) }] };
+    expect(parseCopy(JSON.stringify(s))).toEqual(s);
+    for (const bad of ['', '{"version"', '{"version":"1.0.0","name":"left-pad"}', '{"version":1}', '[1]', 'null']) {
+      expect(parseCopy(bad)).toBe(null);
+    }
   });
 
   it('counts days in a row, forgiving today until it is over', () => {

@@ -357,7 +357,7 @@ function Choices(p: {
 const READING = {
   alphabet: 'Each sign is one sound.',
   abjad: 'Each sign is a consonant. Vowels aren’t written, except for a sign that marks one at the start.',
-  abugida: 'Each sign is a consonant and the small mark on it a vowel. One vowel, the commonest, has no mark.',
+  abugida: 'Each sign is a consonant and the small mark on it a vowel. One vowel, the commonest, has no mark. A vowel with no consonant before it gets a sign to stand on.',
 };
 const FROM = { right: 'left to right', left: 'right to left', down: 'top to bottom' };
 

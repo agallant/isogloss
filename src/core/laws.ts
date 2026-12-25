@@ -115,13 +115,14 @@ class Site {
     return this.prev !== undefined && isV(this.prev);
   }
   /**
-   * Closes its syllable, alone or with others: somewhere after a vowel, and word-final or before
-   * a consonant it can't share an onset with.
+   * Closes its syllable, alone or with others: somewhere after a vowel, and neither starting the
+   * next syllable nor sharing its start.
    */
   get coda(): boolean {
     if (!isC(this.x) || !this.w.s.slice(0, this.i).some(isV)) return false;
-    if (this.final) return true;
-    return this.beforeConsonant && !goodOnset(this.x, this.next!);
+    if (this.beforeVowel) return false;
+    const after = this.at(2);
+    return !(after !== undefined && isV(after) && goodOnset(this.x, this.next!));
   }
   /** For a vowel: nothing closes its syllable. */
   get open(): boolean {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LAW, LAWS } from '../src/core/laws.ts';
-import { exists, isV, parse, toIpa } from '../src/core/phon.ts';
+import { exists, isV, parse, syllables, toIpa } from '../src/core/phon.ts';
 import { Rng } from '../src/core/rng.ts';
 
 const run = (id: string, ipa: string) => toIpa(LAW.get(id)!.run(parse(ipa)));
@@ -32,7 +32,22 @@ describe('sound laws', () => {
   it('knows the end of a syllable from its middle, even after another consonant', () => {
     expect(run('glottal-coda', 'ˈkant')).toBe(toIpa(parse('ˈkanʔ')));
     expect(run('l-vocal', 'ˈkarl')).toBe(toIpa(parse('ˈkarw')));
+    expect(run('glottal-coda', 'ˈkatl')).toBe(toIpa(parse('ˈkaʔl')));
+    expect(run('glottal-coda', 'ˈkatla')).toBe(toIpa(parse('ˈkatla')));
     expect(run('l-vocal', 'ˈplata')).toBe(toIpa(parse('ˈplata')));
+  });
+
+  it('agrees with the syllable splitter about which sounds close a syllable', () => {
+    const [t, glottal] = parse('ˈtʔa').s;
+    const sounds = ['t', 'l', 'n', 'a'];
+    const tails = sounds.flatMap((a) => sounds.flatMap((b) => sounds.map((c) => a + b + c)));
+    for (const tail of tails.filter((x) => !/(.)\1/.test(`a${x}`))) {
+      const word = parse(`ˈka${tail}`);
+      const starts = syllables(word);
+      const closes = (i: number) => word.s.slice(starts.filter((at) => at <= i).at(-1), i).some(isV);
+      const expected = word.s.map((x, i) => (x === t && closes(i) ? glottal : x));
+      expect([tail, ...LAW.get('glottal-coda')!.run(word).s]).toEqual([tail, ...expected]);
+    }
   });
 
   it('swallows a y only where the consonant softens', () => {

@@ -133,8 +133,8 @@ export function App() {
         if (drawing.value) tall.value = false;
       }),
       effect(() => {
-        // What was being said belongs to what was on show.
-        void [world.value, panel.value];
+        // What was being said belongs to what was on show, and to its year.
+        void [world.value, panel.value, step.value];
         hush();
       }),
       effect(() => {

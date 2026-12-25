@@ -5,8 +5,8 @@ import { type Crossing, crossing, longWalk, villagesAlong } from '../core/routes
 import type { Point } from '../core/terrain.ts';
 import { toRoman } from '../core/phon.ts';
 import { Hear, LinkButton, Spell } from './Word.tsx';
-import { hush, lineOf, talk } from './sound.ts';
-import { drawing, nameOf, open, panel, pause, replace, step, world } from './store.ts';
+import { lineOf, talk } from './sound.ts';
+import { drawing, nameOf, open, panel, replace, step, world } from './store.ts';
 
 /** The line under the finger while a route is being drawn. */
 export const pen = signal<Point[]>([]);
@@ -80,8 +80,6 @@ export function WalkPanel({ slot, way }: { slot: number; way: number[] }) {
   useEffect(() => {
     if (now >= 0) list.current?.children[now]?.scrollIntoView({ block: 'nearest' });
   }, [now]);
-  // The words of another year are not the ones on show.
-  useEffect(() => () => void (lineOf(name) >= 0 && hush()), [name, step.value]);
   const lines = stops.map(({ id, form }) => ({ words: [form.word], place: id }));
   if (drawing.value) {
     return (
@@ -96,14 +94,7 @@ export function WalkPanel({ slot, way }: { slot: number; way: number[] }) {
   return (
     <>
       <div class="chips">
-        <button
-          type="button"
-          class="btn primary"
-          onClick={() => {
-            pause();
-            void talk(name, lines, 120);
-          }}
-        >
+        <button type="button" class="btn primary" onClick={() => void talk(name, lines, 120)}>
           {now >= 0 ? 'Stop' : 'Walk and listen'}
         </button>
         <button type="button" class="btn" onClick={() => (drawing.value = true)}>

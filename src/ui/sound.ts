@@ -2,7 +2,7 @@ import { signal } from '@preact/signals';
 import type { Word } from '../core/phon.ts';
 import { hash } from '../core/rng.ts';
 import { RATE, makeSpeaker, speak } from '../core/voice.ts';
-import { seed } from './store.ts';
+import { pause, playing, seed } from './store.ts';
 
 /** Something to say, and the village whose voice says it. */
 export interface Line {
@@ -53,11 +53,15 @@ function sayLine(ctx: AudioContext, line: Line): Promise<void> {
   });
 }
 
-/** Says lines one after another. Asking again for what is being said stops it instead. */
-export async function talk(id: string, lines: readonly Line[], pause = 160): Promise<void> {
+/**
+ * Says lines one after another, with time standing still, as the words belong to the year on show.
+ * Asking again for what is being said stops it instead.
+ */
+export async function talk(id: string, lines: readonly Line[], gap = 160): Promise<void> {
   const again = speaking.value?.id === id;
   hush();
   if (again) return;
+  if (playing.peek()) pause();
   const mine = turn;
   const ctx = listen();
   if (ctx.state !== 'running') {
@@ -72,7 +76,7 @@ export async function talk(id: string, lines: readonly Line[], pause = 160): Pro
     speaking.value = { id, line: i };
     await sayLine(ctx, lines[i]!);
     if (mine !== turn) return;
-    if (i < lines.length - 1) await new Promise((r) => setTimeout(r, pause));
+    if (i < lines.length - 1) await new Promise((r) => setTimeout(r, gap));
     if (mine !== turn) return;
   }
   speaking.value = null;

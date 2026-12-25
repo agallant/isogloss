@@ -177,11 +177,11 @@ vow(Height.CloseMid, Back.Front, 'e', 'ø', 'e', 'ö');
 vow(Height.OpenMid, Back.Front, 'ɛ', 'œ', 'e', 'ö');
 vow(Height.Open, Back.Front, 'æ', 'ɶ', 'ä', 'ö');
 vow(Height.Close, Back.Central, 'ɨ', 'ʉ', 'ï', 'ü');
-vow(Height.CloseMid, Back.Central, 'ə', 'ɵ', 'ë', 'ö');
+vow(Height.CloseMid, Back.Central, 'ə', 'ɵ', 'e', 'ö');
 vow(Height.OpenMid, Back.Central, 'ɐ', 'ɞ', 'a', 'o');
 TABLE.push(['a', 'a', vowel(Height.Open, Back.Central)]);
 vow(Height.Close, Back.Back, 'ɯ', 'u', 'ï', 'u');
-vow(Height.CloseMid, Back.Back, 'ɤ', 'o', 'ë', 'o');
+vow(Height.CloseMid, Back.Back, 'ɤ', 'o', 'e', 'o');
 vow(Height.OpenMid, Back.Back, 'ʌ', 'ɔ', 'a', 'o');
 vow(Height.Open, Back.Back, 'ɑ', 'ɒ', 'a', 'o');
 

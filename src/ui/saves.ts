@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import { decodeEdits, worldId } from '../core/edits.ts';
+import { MAX_SEED, decodeEdits, worldId } from '../core/edits.ts';
 
 /** What stays on this device between visits. Nothing here ever leaves it unless exported. */
 export interface Saved {
@@ -28,12 +28,19 @@ function plainLink(link: unknown): string | null {
   if (typeof link !== 'string' || !LINK.test(link)) return null;
   const q = new URLSearchParams(link.slice(1));
   const seed = Number(q.get('w'));
-  return seed > 0 ? worldId(seed, decodeEdits(q.get('e') ?? '')) : null;
+  return Number.isInteger(seed) && seed > 0 && seed <= MAX_SEED ? worldId(seed, decodeEdits(q.get('e') ?? '')) : null;
 }
-/** Two notes about one world as one, without saying anything twice. */
+/** Two notes about one world as one, without repeating what one copied from the other. */
 function joined(a: string, b: string): string {
   if (a.includes(b)) return a;
-  return b.includes(a) ? b : `${a}\n${b}`;
+  if (b.includes(a)) return b;
+  // Both may go on from the same beginning.
+  const [mine, theirs] = [a.split('\n'), b.split('\n')];
+  let same = 0;
+  while (mine[same] === theirs[same]) same++;
+  const more = theirs.slice(same).join('\n');
+  // Joining them once more must add nothing.
+  return `\n${mine.slice(same).join('\n')}\n`.includes(`\n${more}\n`) ? a : `${a}\n${more}`;
 }
 const empty = (): Saved => ({ version: 1, days: {}, worlds: [], last: '', ipa: false });
 
@@ -117,6 +124,8 @@ type Change = (now: Saved) => Saved;
 let stored = saved.peek();
 /** Changes that couldn’t be stored yet, to be made again to whatever is there by then. */
 let owed: Change[] = [];
+/** Whether something is known here that would be lost on closing the app. */
+export const unsaved = signal(false);
 
 /** Everything known now: what is stored, which another tab may just have changed, and what is owed. */
 function latest(): Saved {
@@ -141,6 +150,7 @@ export function keep(change: Change): void {
   } catch {
     // The game goes on; it just won’t be remembered.
   }
+  unsaved.value = owed.length > 0;
 }
 
 globalThis.addEventListener?.('storage', (e) => {
@@ -148,6 +158,7 @@ globalThis.addEventListener?.('storage', (e) => {
   if (e.key !== KEY && e.key !== null) return;
   // Whoever clears their progress means what couldn’t be stored as well.
   if (e.newValue === null) owed = [];
+  unsaved.value = owed.length > 0;
   saved.value = latest();
 });
 

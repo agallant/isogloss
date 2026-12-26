@@ -11,7 +11,7 @@ vi.stubGlobal('localStorage', {
 });
 let tell: (e: { key: string | null; newValue: string | null }) => void = () => {};
 vi.stubGlobal('addEventListener', (_: string, hear: typeof tell) => (tell = hear));
-const { dayOf, keep, merge, parseCopy, parseSaved, saved, streak } = await import('../src/ui/saves.ts');
+const { dayOf, keep, merge, parseCopy, parseSaved, saved, streak, unsaved } = await import('../src/ui/saves.ts');
 
 describe('saved progress', () => {
   it('survives a round trip', () => {
@@ -78,6 +78,7 @@ describe('saved progress', () => {
       expect(days()).toEqual([]);
       full = true;
       finish('2026-12-28');
+      expect(unsaved.value).toBe(true);
       full = false;
       // Another tab saves something: what is owed still counts.
       stored = '{"version":1,"days":{"2026-12-24":[3,1,2]}}';
@@ -88,6 +89,7 @@ describe('saved progress', () => {
       stored = null;
       tell({ key, newValue: null });
       expect(days()).toEqual([]);
+      expect(unsaved.value).toBe(false);
       finish('2026-12-29');
       expect(Object.keys(parseSaved(stored).days)).toEqual(['2026-12-29']);
     }
@@ -121,6 +123,8 @@ describe('saved progress', () => {
           { link: '#w=42&e=r40_5.6_7.8-s90_1.2_3.4', title: 'Same', note: b },
           { link: '#w=0', title: 'None' },
           { link: '#w=7x', title: 'None' },
+          { link: '#w=1000000', title: 'None' },
+          { link: '#w=1.5', title: 'None' },
         ],
         last: '#w=42&y=500',
       }),
@@ -143,6 +147,12 @@ describe('saved progress', () => {
     const longer = { ...both, worlds: [world('#w=1', 'a\nb, and more')] };
     expect(merge(both, longer).worlds[0]!.note).toBe('a\nb, and more');
     expect(merge(longer, both).worlds[0]!.note).toBe('a\nb, and more');
+    // Two that went on from the same beginning keep it once, and what each repeats on purpose.
+    const [here, there] = ['Hills\nold\nold', 'Hills\nnew\nnew'].map((note) => ({ ...mine, worlds: [world('#w=1', note)] }));
+    const one = merge(here!, there!);
+    expect(one.worlds[0]!.note).toBe('Hills\nold\nold\nnew\nnew');
+    expect(merge(one, there!)).toEqual(one);
+    expect(merge(one, here!)).toEqual(one);
   });
 
   it('keeps long joined notes whole, and refuses files that are something else', () => {

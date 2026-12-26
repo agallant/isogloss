@@ -11,7 +11,7 @@ import {
   makePalette,
   villageName,
 } from '../core/analysis.ts';
-import { type Edit, decodeEdits, divergence, encodeEdits, withEdits, worldId } from '../core/edits.ts';
+import { type Edit, MAX_SEED, decodeEdits, divergence, encodeEdits, withEdits, worldId } from '../core/edits.ts';
 import { NAME_SLOT } from '../core/concepts.ts';
 import { type Literacy, type Page, growWritingSteps, pageAt } from '../core/writing.ts';
 import type { PuzzleKind } from '../core/puzzles.ts';
@@ -41,7 +41,6 @@ export type Panel =
   | { kind: 'laws' }
   | { kind: 'world' };
 
-const MAX_SEED = 999_999;
 export const randomSeed = () => 1 + Math.floor(Math.random() * MAX_SEED);
 
 export const seed = signal(0);
@@ -124,6 +123,8 @@ const moment = computed<Moment | null>(() => {
   }
   return m;
 });
+/** The time the languages on show belong to: a little behind the clock while it runs. */
+export const languagesAt = computed(() => moment.value?.step ?? step.value);
 export const likenessNow = computed(() => moment.value?.like ?? null);
 export const treeNow = computed(() => moment.value?.tree ?? []);
 export const languagesNow = computed<Language[]>(() => {
@@ -257,11 +258,11 @@ function behindTheScenes<T>(run: number, steps: Generator<unknown, T>, done: (re
   setTimeout(slice, 50);
 }
 
-/** How differently each village talks from how it would have if the land had been left alone. */
+/** How differently each village talks from how it would have if the land had been left alone, as of `languagesAt`. */
 export const changed = computed<number[] | null>(() => {
   const [w, old] = [world.value, untouched.value];
   if (!w || !old || edits.value.length === 0) return null;
-  return divergence(old, w, Math.min(...edits.value.map((e) => e.step)), step.value);
+  return divergence(old, w, Math.min(...edits.value.map((e) => e.step)), languagesAt.value);
 });
 
 /** Works out the languages of the coming moments a little per frame, ahead of the clock. */

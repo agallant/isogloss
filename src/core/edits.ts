@@ -83,6 +83,30 @@ export function withEdits(plan: Plan, edits: readonly Edit[]): Plan {
   return { ...plan, eras };
 }
 
+/** Points closer than this add nothing to a stroke, and this many are plenty. */
+const STROKE = { gap: 3, most: 600 };
+/** A stroke with one more point, kept short enough to work with however long the finger wanders. */
+export function longer(line: readonly Point[], p: Point, last = false): Point[] {
+  const end = line[line.length - 1];
+  if (!last && end && Math.hypot(p[0] - end[0], p[1] - end[1]) < STROKE.gap) return [...line];
+  const all = line.length < STROKE.most ? line : line.filter((_, i) => i % 2 === 0);
+  return [...all, p];
+}
+
+/** Points along a line, evenly apart however short its pieces are. */
+export function evenly(line: readonly Point[], apart: number): Point[] {
+  const out: Point[] = [];
+  let left = 0;
+  line.forEach(([x, y], i) => {
+    const [a, b] = line[i - 1] ?? [x, y];
+    const run = Math.hypot(x - a, y - b);
+    let d = left;
+    for (; d < run; d += apart) out.push([a + ((x - a) * d) / run, b + ((y - b) * d) / run]);
+    left = d - run;
+  });
+  return out;
+}
+
 /** Thins a finger’s wobbly line to the points that give it its shape, inside the world. */
 export function tidyLine(line: readonly Point[]): Point[] {
   const inside = line.map(
@@ -143,6 +167,9 @@ export function encodeEdits(edits: readonly Edit[]): string {
   const done = [...edits].sort((a, b) => a.step - b.step);
   return done.map((e) => [CODE[e.kind] + e.step, ...e.line.map((p) => p.join('.'))].join('_')).join('-');
 }
+
+/** The highest number a world can have; the lowest is 1. */
+export const MAX_SEED = 999_999;
 
 /** The part of a link that says which world it is. */
 export const worldId = (seed: number, edits: readonly Edit[]): string =>

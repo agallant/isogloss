@@ -1,7 +1,7 @@
 import { useSignal } from '@preact/signals';
 import { STEPS, STEP_YEARS } from '../core/history.ts';
 import { LinkButton, Section } from './Word.tsx';
-import { type Kept, keep, merge, parseCopy, saved } from './saves.ts';
+import { type Kept, keep, merge, parseCopy, saved, unsaved } from './saves.ts';
 import { edits, growWorld, ipaFirst, languagesNow, linkFor, open, openLink, randomSeed, seed, worldLink } from './store.ts';
 
 const keepWorlds = (change: (list: Kept[]) => Kept[]) => keep((s) => ({ ...s, worlds: change(s.worlds) }));
@@ -136,6 +136,10 @@ export function WorldPanel() {
             ))}
           </ul>
         )}
+        <p role="status" class="above">
+          {unsaved.value &&
+            'This device isn’t letting Isogloss save, so new notes and worlds will be gone when you close it. Save a copy to keep them.'}
+        </p>
         <p class="fine above">
           Your notebook and puzzle results are kept on this device only. Save a copy if you’d hate to lose them.
         </p>

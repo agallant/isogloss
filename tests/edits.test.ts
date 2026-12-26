@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { type Edit, chanceLine, decodeEdits, divergence, encodeEdits, lengthOf, tidyLine, withEdits } from '../src/core/edits.ts';
+import { type Edit, chanceLine, decodeEdits, divergence, encodeEdits, evenly, lengthOf, longer, tidyLine, withEdits } from '../src/core/edits.ts';
 import { type Form, STEPS, type World, lineage, planWorld, simulate, snapshotAt } from '../src/core/history.ts';
 import { longWalk } from '../src/core/routes.ts';
 import { Rng } from '../src/core/rng.ts';
@@ -127,6 +127,25 @@ describe('changes in links', () => {
     for (const bad of ['', 'x40_1.2_3.4', 'r40_1.2', 'r999_1.2_3.4', 'r40_1.2_3', 'r40_-1.2_9999.4', 'r40_a.b_c.d']) {
       expect(decodeEdits(bad)).toEqual([]);
     }
+  });
+
+  it('can be drawn with a finger that never stops', () => {
+    let line: Point[] = [];
+    for (let i = 0; i < 20_000; i++) line = longer(line, [500 + Math.cos(i / 40) * 300, 600 + Math.sin(i / 61) * 300]);
+    expect(line.length).toBeLessThanOrEqual(601);
+    expect(line[0]).toEqual([800, 600]);
+    expect(longer(line, [1, 2]).at(-1)).toEqual([1, 2]);
+    // The end always counts, even right beside the point before it.
+    expect(longer([[5, 5]], [6, 5])).toEqual([[5, 5]]);
+    expect(longer([[5, 5]], [6, 5], true)).toEqual([[5, 5], [6, 5]]);
+  });
+
+  it('are drawn evenly, whether in many short pieces or one long one', () => {
+    const short = Array.from({ length: 14 }, (_, i): Point => [i * 10, 0]);
+    const peaks = evenly(short, 17.25).map(([x]) => x);
+    expect(peaks).toHaveLength(8);
+    peaks.forEach((x, i) => expect(x).toBeCloseTo(i * 17.25));
+    expect(evenly([[0, 0], [130, 0]], 17.25)).toHaveLength(8);
   });
 
   it('keep a drawn line short enough to share', () => {

@@ -14,6 +14,7 @@ import {
   drawing,
   edits,
   growWorld,
+  languagesAt,
   languagesNow,
   nameOf,
   open,
@@ -181,24 +182,26 @@ function Outcome({ undo }: { undo: () => void }) {
 
 function Difference({ by, old, first }: { by: number[]; old: World; first: number }) {
   const w = world.value!;
+  // Everything here is about one moment, even while time runs.
+  const at = languagesAt.value;
   const before = useMemo(() => {
-    const like = likeness(old, step.value);
-    return languages(old, step.value, like, familyTree(like), threshold.value).length;
-  }, [old, step.value, threshold.value]);
+    const like = likeness(old, at);
+    return languages(old, at, like, familyTree(like), threshold.value).length;
+  }, [old, at, threshold.value]);
   const now = languagesNow.value.length;
   const differ = by.filter((d) => d > 0.05).length;
   const most = by.map((d, v) => ({ d, v })).sort((a, b) => b.d - a.d || a.v - b.v)[0]!;
-  const here = snapshotAt(w.chronicles[most.v]!, step.value);
-  const there = snapshotAt(old.chronicles[most.v]!, step.value);
+  const here = snapshotAt(w.chronicles[most.v]!, at);
+  const there = snapshotAt(old.chronicles[most.v]!, at);
   const samples =
     here && there
       ? COMMON.filter((s) => here.forms[s]!.word.key !== there.forms[s]!.word.key).slice(0, 5)
       : [];
-  if (step.value <= first) return <p>Move the timeline past {first * STEP_YEARS} to see what came of it.</p>;
+  if (at <= first) return <p>Move the timeline past {first * STEP_YEARS} to see what came of it.</p>;
   return (
     <>
       <p>
-        By {step.value * STEP_YEARS}, {differ} of {w.chronicles.length} villages speak differently from how they
+        By {at * STEP_YEARS}, {differ} of {w.chronicles.length} villages speak differently from how they
         would have, and there {now === 1 ? 'is 1 language' : `are ${now} languages`} instead of {before}.
       </p>
       <div class="toggle" role="group" aria-label="The map shows">
@@ -214,7 +217,7 @@ function Difference({ by, old, first }: { by: number[]; old: World; first: numbe
         <>
           <p>
             Nowhere more than in{' '}
-            <LinkButton onClick={() => open({ kind: 'village', id: most.v })}>{nameOf(most.v)}</LinkButton>:
+            <LinkButton onClick={() => open({ kind: 'village', id: most.v })}>{nameOf(most.v, at)}</LinkButton>:
           </p>
           <table class="twin">
             <thead>

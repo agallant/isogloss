@@ -1,7 +1,7 @@
 import type { Language, Palette } from '../core/analysis.ts';
 import { wordLikeness } from '../core/analysis.ts';
 import { type Literacy, LEGIBLE, pageAt, pathOf, shapeDistance } from '../core/writing.ts';
-import type { Edit } from '../core/edits.ts';
+import { type Edit, evenly } from '../core/edits.ts';
 import { NAME_SLOT } from '../core/concepts.ts';
 import { type Wave, type World, snapshotAt } from '../core/history.ts';
 import { type Word, capitalised, toIpa, toRoman } from '../core/phon.ts';
@@ -183,18 +183,11 @@ export class Atlas {
         ctx.strokeStyle = theme.ink;
         ctx.fillStyle = theme.land;
         ctx.beginPath();
-        let left = 0;
-        e.line.forEach(([x, y], i) => {
-          const [a, b] = e.line[i - 1] ?? [x, y];
-          const run = Math.hypot(x - a, y - b);
-          for (let d = left; d < run; d += size * 1.15) {
-            const [cx, cy] = [a + ((x - a) * d) / run, b + ((y - b) * d) / run];
-            ctx.moveTo(cx - size * 0.8, cy + size * 0.5);
-            ctx.lineTo(cx, cy - size * 0.8);
-            ctx.lineTo(cx + size * 0.8, cy + size * 0.5);
-          }
-          left = run > 0 ? size * 1.15 - ((run - left) % (size * 1.15)) : left;
-        });
+        for (const [cx, cy] of evenly(e.line, size * 1.15)) {
+          ctx.moveTo(cx - size * 0.8, cy + size * 0.5);
+          ctx.lineTo(cx, cy - size * 0.8);
+          ctx.lineTo(cx + size * 0.8, cy + size * 0.5);
+        }
         ctx.fill();
         ctx.stroke();
       }

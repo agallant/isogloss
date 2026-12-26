@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { SLOTS } from '../core/concepts.ts';
 import { STEPS, STEP_YEARS } from '../core/history.ts';
 import { chosen } from '../core/writing.ts';
+import { longer } from '../core/edits.ts';
 import type { Point } from '../core/terrain.ts';
 import { PanelBody, panelTitle } from './Panels.tsx';
 import { atPresent, pointAt, puzzleLens, puzzleScene } from './Puzzles.tsx';
@@ -154,8 +155,8 @@ export function App() {
           ? (at, phase) => {
               if (phase === 'start') line = [];
               else if (phase === 'cancel') line = null;
-              line?.push(at);
-              pen.value = [...(line ?? [])];
+              if (line) line = longer(line, at, phase === 'end');
+              pen.value = line ?? [];
               if (!line || phase !== 'end') return;
               if (panel.peek()?.kind === 'whatif') finishSketch(line);
               else finishWalk(line);

@@ -149,7 +149,8 @@ export class Atlas {
   }
 
   private drawEdits(ctx: CanvasRenderingContext2D, px: number, theme: ChartTheme, scene: Scene) {
-    for (const e of scene.edits ?? []) {
+    // The later on top: a road bridges an older strait, and a newer strait breaks a road.
+    for (const e of [...(scene.edits ?? [])].sort((a, b) => a.step - b.step)) {
       if (e.step > scene.time) continue;
       const path = toPath([smoothLine(e.line)]);
       ctx.save();

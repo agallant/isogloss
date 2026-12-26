@@ -224,7 +224,7 @@ function Difference({ by, old, first }: { by: number[]; old: World; first: numbe
                 </th>
                 <th scope="col">Would have been</th>
                 <th scope="col">Is</th>
-                <th>
+                <th scope="col">
                   <span class="hidden">Sound</span>
                 </th>
               </tr>

@@ -39,10 +39,12 @@ export function parseSaved(text: string | null): Saved {
   const { days, worlds, last, ipa } = raw as Record<string, unknown>;
   if (typeof last === 'string' && LINK.test(last)) out.last = last;
   out.ipa = ipa === true;
-  for (const x of Array.isArray(worlds) ? (worlds as unknown[]).slice(0, 500) : []) {
+  const seen = new Set<string>();
+  for (const x of Array.isArray(worlds) ? (worlds as unknown[]) : []) {
     if (typeof x !== 'object' || x === null) continue;
     const { link, title, note } = x as Record<string, unknown>;
-    if (typeof link !== 'string' || !LINK.test(link) || out.worlds.some((o) => o.link === link)) continue;
+    if (typeof link !== 'string' || !LINK.test(link) || seen.has(link)) continue;
+    seen.add(link);
     out.worlds.push({
       link,
       title: typeof title === 'string' ? title.slice(0, 100) : link,
@@ -80,7 +82,8 @@ export function merge(mine: Saved, other: Saved): Saved {
   const worlds = mine.worlds.map((x) => {
     const twin = other.worlds.find((o) => o.link === x.link);
     if (!twin?.note || x.note.includes(twin.note)) return x;
-    return { ...x, note: x.note ? `${x.note}\n${twin.note}` : twin.note };
+    // One of the two may just be the other, written further.
+    return { ...x, note: x.note && !twin.note.includes(x.note) ? `${x.note}\n${twin.note}` : twin.note };
   });
   const more = other.worlds.filter((o) => !mine.worlds.some((x) => x.link === o.link));
   return { ...mine, days, worlds: [...worlds, ...more] };

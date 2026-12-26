@@ -121,6 +121,10 @@ describe('saved progress', () => {
     expect(both.worlds.map((x) => [x.link, x.note])).toEqual([['#w=1', 'a\nb'], ['#w=2', ''], ['#w=3', 'c']]);
     // Loading the same copy twice changes nothing more.
     expect(merge(both, other)).toEqual(both);
+    // Neither does a copy of the same notes from before or after more was written.
+    const longer = { ...both, worlds: [world('#w=1', 'a\nb, and more')] };
+    expect(merge(both, longer).worlds[0]!.note).toBe('a\nb, and more');
+    expect(merge(longer, both).worlds[0]!.note).toBe('a\nb, and more');
   });
 
   it('keeps long joined notes whole, and refuses files that are something else', () => {

@@ -38,14 +38,20 @@ function distanceTo(line: readonly Point[], [x, y]: Point): number {
   return least;
 }
 
-/** The effort of each step between cells once the land has been changed. */
+/** The effort of each step between cells once the land has been changed, given the changes in order of time. */
 function costWith(t: Terrain, edits: readonly Edit[]): (i: number, j: number) => number {
   const at = (i: number): Point => [t.x[i]!, t.y[i]!];
   const toll = new Map<number, number>();
   const onRoad = new Uint8Array(t.n);
   for (const { kind, line } of edits) {
     if (kind === 'road') {
-      for (let i = 0; i < t.n; i++) if (distanceTo(line, at(i)) < ROAD.reach) onRoad[i] = 1;
+      const near = Uint8Array.from({ length: t.n }, (_, i) => +(distanceTo(line, at(i)) < ROAD.reach));
+      for (let i = 0; i < t.n; i++) {
+        if (!near[i]) continue;
+        onRoad[i] = 1;
+        // A pass over new mountains or a bridge over a new strait does away with the obstacle.
+        for (const j of t.neighbours[i]!) if (near[j]) toll.delete(i * t.n + j);
+      }
       continue;
     }
     for (let i = 0; i < t.n; i++) {
@@ -57,10 +63,10 @@ function costWith(t: Terrain, edits: readonly Edit[]): (i: number, j: number) =>
     }
   }
   return (i, j) => {
-    const plain = stepCost(t, i, j);
-    // A road over a mountain or a bridge over a strait does away with the obstacle.
-    if (onRoad[i] && onRoad[j]) return Math.hypot(t.x[i]! - t.x[j]!, t.y[i]! - t.y[j]!) * ROAD.ease;
-    return plain + (toll.get(i * t.n + j) ?? 0);
+    const extra = toll.get(i * t.n + j) ?? 0;
+    // Whatever came after the road and lies across it has broken it.
+    if (onRoad[i] && onRoad[j] && extra === 0) return Math.hypot(t.x[i]! - t.x[j]!, t.y[i]! - t.y[j]!) * ROAD.ease;
+    return stepCost(t, i, j) + extra;
   };
 }
 

@@ -1,5 +1,5 @@
 import { useSignal } from '@preact/signals';
-import { STEPS } from '../core/history.ts';
+import { STEPS, STEP_YEARS } from '../core/history.ts';
 import { LinkButton, Section } from './Word.tsx';
 import { type Kept, MAX_NOTE, keep, merge, parseCopy, saved } from './saves.ts';
 import { edits, growWorld, ipaFirst, languagesNow, linkFor, open, openLink, randomSeed, seed, worldLink } from './store.ts';
@@ -47,7 +47,7 @@ export function WorldPanel() {
     }
     keep((s) => merge(s, other));
     const [n, days] = [other.worlds.length, Object.keys(other.days).length];
-    said.value = `Added ${n} ${n === 1 ? 'world' : 'worlds'} and the results of ${days} ${days === 1 ? 'day' : 'days'}.`;
+    said.value = `Your notebook now has everything in that copy: ${n} ${n === 1 ? 'world' : 'worlds'} and the results of ${days} ${days === 1 ? 'day' : 'days'}.`;
   };
 
   return (
@@ -125,7 +125,7 @@ export function WorldPanel() {
           <ul class="rows above">
             {saved.value.worlds.map((x) => (
               <li key={x.link}>
-                <button type="button" aria-current={x.link === link ? 'true' : undefined} onClick={() => openLink(`${x.link}&y=${STEPS * 25}`)}>
+                <button type="button" aria-current={x.link === link ? 'true' : undefined} onClick={() => openLink(`${x.link}&y=${STEPS * STEP_YEARS}`)}>
                   <span>
                     {x.title}
                     {x.note && <small>{x.note.split('\n')[0]!.slice(0, 80)}</small>}

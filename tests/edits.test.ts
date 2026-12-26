@@ -69,6 +69,22 @@ describe('changing the land', () => {
     const weight = (w: World) => w.contacts.flat().reduce((s, c) => s + c.weight, 0);
     expect(weight(now.road)).toBeGreaterThan(weight(was));
   });
+
+  it('breaks a road with a later strait, but bridges a strait with a later road', () => {
+    const down: Point[] = [[500, 200], [500, 1050]];
+    const between = (order: Edit['kind'][]) => {
+      const list = order.map((kind, i): Edit => ({ kind, step: AT + i, line: kind === 'road' ? down : across }));
+      // The order in which they were drawn makes no difference.
+      const [a, b] = [list, [...list].reverse()].map((l) => withEdits(plan, l).eras.at(-1)!.contacts);
+      expect(b).toEqual(a);
+      return a!.reduce(
+        (sum, near, v) => sum + near.reduce((s, c) => s + (north(v) !== north(c.to) ? c.weight : 0), 0),
+        0,
+      );
+    };
+    expect(between(['road', 'strait'])).toBeCloseTo(between(['strait']));
+    expect(between(['strait', 'road'])).toBeGreaterThan(between(['strait']) + 0.5);
+  });
 });
 
 describe('changes in links', () => {

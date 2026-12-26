@@ -199,8 +199,10 @@ export function decodeEdits(text: string): Edit[] {
 const born = (f: Form) => lineage(f)[0]!.step;
 
 /**
- * How differently each village talks in two histories of one island, from 0 to 1. Words made
- * after the histories parted are never the same word, even if they were coined alike.
+ * How differently each village talks in two histories of one island, from 0 to 1. What sounds the
+ * same counts as the same, whenever it was made: far from a change, people coin the words they
+ * would have coined anyway. Words that sound different are compared only if both come down from
+ * one made before the histories parted; otherwise they are as different as can be.
  */
 export function divergence(a: World, b: World, since: number, step: number): number[] {
   return a.chronicles.map((c, v) => {

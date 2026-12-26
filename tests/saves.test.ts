@@ -112,6 +112,24 @@ describe('saved progress', () => {
     expect(parseSaved(JSON.stringify(s))).toEqual(s);
   });
 
+  it('knows a world however its link is written, and keeps every note on it', () => {
+    const [a, b] = ['x'.repeat(150_000), 'y'.repeat(150_000)];
+    const s = parseSaved(
+      JSON.stringify({
+        worlds: [
+          { link: '#w=000042&y=500&e=s90_1.2_3.4-r40_5.6_7.8', title: 'One', note: a },
+          { link: '#w=42&e=r40_5.6_7.8-s90_1.2_3.4', title: 'Same', note: b },
+          { link: '#w=0', title: 'None' },
+          { link: '#w=7x', title: 'None' },
+        ],
+        last: '#w=42&y=500',
+      }),
+    );
+    expect(s.worlds).toEqual([{ link: '#w=42&e=r40_5.6_7.8-s90_1.2_3.4', title: 'One', note: `${a}\n${b}` }]);
+    expect(s.last).toBe('#w=42&y=500');
+    expect(parseSaved(JSON.stringify(s))).toEqual(s);
+  });
+
   it('loads a copy without losing what is here', () => {
     const world = (link: string, note: string) => ({ link, title: link, note });
     const mine = { ...parseSaved(null), days: { '2026-12-24': [1, null, null] }, worlds: [world('#w=1', 'a'), world('#w=2', '')] };

@@ -11,7 +11,7 @@ import {
   makePalette,
   villageName,
 } from '../core/analysis.ts';
-import { type Edit, decodeEdits, divergence, encodeEdits, withEdits } from '../core/edits.ts';
+import { type Edit, decodeEdits, divergence, encodeEdits, withEdits, worldId } from '../core/edits.ts';
 import { NAME_SLOT } from '../core/concepts.ts';
 import { type Literacy, type Page, growWritingSteps, pageAt } from '../core/writing.ts';
 import type { PuzzleKind } from '../core/puzzles.ts';
@@ -344,8 +344,7 @@ export function openLink(hash: string): void {
 }
 
 /** The part of the address that says which world it is, whatever is being looked at in it. */
-export const worldLink = (): string =>
-  `#w=${seed.value}${edits.value.length > 0 ? `&e=${encodeEdits(edits.value)}` : ''}`;
+export const worldLink = (): string => worldId(seed.value, edits.value);
 
 export function linkFor(): string {
   const q = new URLSearchParams({ w: String(seed.value) });

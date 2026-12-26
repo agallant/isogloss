@@ -1,14 +1,13 @@
 import { useSignal } from '@preact/signals';
 import { STEPS, STEP_YEARS } from '../core/history.ts';
 import { LinkButton, Section } from './Word.tsx';
-import { type Kept, MAX_NOTE, keep, merge, parseCopy, saved } from './saves.ts';
+import { type Kept, keep, merge, parseCopy, saved } from './saves.ts';
 import { edits, growWorld, ipaFirst, languagesNow, linkFor, open, openLink, randomSeed, seed, worldLink } from './store.ts';
 
 const keepWorlds = (change: (list: Kept[]) => Kept[]) => keep((s) => ({ ...s, worlds: change(s.worlds) }));
 
 export function WorldPanel() {
   const said = useSignal('');
-  const file = useSignal<string | null>(null);
   const forgotten = useSignal<Kept | null>(null);
   const link = worldLink();
   const mine = saved.value.worlds.find((x) => x.link === link);
@@ -29,12 +28,13 @@ export function WorldPanel() {
   };
   const save = () => {
     const blob = new Blob([JSON.stringify(saved.value, null, 2)], { type: 'application/json' });
-    if (file.value) URL.revokeObjectURL(file.value);
-    const url = (file.value = URL.createObjectURL(blob));
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = 'isogloss-notebook.json';
     a.click();
+    // Some browsers only fetch it a moment later.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
   const load = async (input: HTMLInputElement) => {
     const chosen = input.files?.[0];
@@ -78,7 +78,7 @@ export function WorldPanel() {
                 rows={4}
                 value={mine.note}
                 onInput={(e) => {
-                  const note = e.currentTarget.value.slice(0, MAX_NOTE);
+                  const note = e.currentTarget.value;
                   keepWorlds((list) => list.map((x) => (x.link === link ? { ...x, note } : x)));
                 }}
               />

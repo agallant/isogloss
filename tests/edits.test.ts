@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { type Edit, chanceLine, decodeEdits, divergence, encodeEdits, lengthOf, tidyLine, withEdits } from '../src/core/edits.ts';
 import { type Form, STEPS, type World, lineage, planWorld, simulate, snapshotAt } from '../src/core/history.ts';
+import { longWalk } from '../src/core/routes.ts';
 import { Rng } from '../src/core/rng.ts';
 import type { Point } from '../src/core/terrain.ts';
 import { growWriting } from '../src/core/writing.ts';
@@ -31,10 +32,21 @@ describe('changing the land', () => {
           b?.forms.forEach((f, i) => expect(story(f)).toBe(story(a!.forms[i]!)));
         }
       });
-      const early = (x: World) =>
-        growWriting(x).scribes.map((s) => s?.pages.filter((p) => p.step < AT).length ?? 0);
-      expect(early(w)).toEqual(early(was));
     }
+  });
+
+  it('leaves everything written and every walk taken before the change as it was', () => {
+    const late = 90;
+    const cut = simulate(withEdits(plan, [{ kind: 'strait', step: late, line: across }]));
+    const early = (x: World) =>
+      growWriting(x).scribes.map((s) => (s?.pages ?? []).filter((p) => p.step < late));
+    const before = early(was);
+    expect(before.flat().length).toBeGreaterThan(20);
+    expect(early(cut)).toEqual(before);
+
+    const walks = (x: World, step: number) => [0.1, 0.3, 0.5, 0.7, 0.9].map((k) => longWalk(x, step, k));
+    expect(walks(cut, late - 1)).toEqual(walks(was, late - 1));
+    expect(walks(cut, late)).not.toEqual(walks(was, late));
   });
 
   it('changes history afterwards, more the longer it lasts', () => {
@@ -95,6 +107,10 @@ describe('changes in links', () => {
     ];
     expect(decodeEdits(encodeEdits(edits))).toEqual(edits);
     expect(encodeEdits(edits)).toBe(encodeURIComponent(encodeEdits(edits)));
+    // Drawing the later change first makes the same world; two at once count in the order drawn.
+    expect(encodeEdits([...edits].reverse())).toBe(encodeEdits(edits));
+    const atOnce = edits.map((e) => ({ ...e, step: 40 }));
+    expect(encodeEdits([...atOnce].reverse())).not.toBe(encodeEdits(atOnce));
   });
 
   it('can be drawn by chance, always long enough to matter', () => {

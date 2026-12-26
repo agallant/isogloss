@@ -138,9 +138,15 @@ export const lengthOf = (line: readonly Point[]): number =>
 
 const CODE: Record<EditKind, string> = { ridge: 'r', strait: 's', road: 'p' };
 
+/** Changes made in another order but at the same times come to the same, so they are written alike. */
 export function encodeEdits(edits: readonly Edit[]): string {
-  return edits.map((e) => [CODE[e.kind] + e.step, ...e.line.map((p) => p.join('.'))].join('_')).join('-');
+  const done = [...edits].sort((a, b) => a.step - b.step);
+  return done.map((e) => [CODE[e.kind] + e.step, ...e.line.map((p) => p.join('.'))].join('_')).join('-');
 }
+
+/** The part of a link that says which world it is. */
+export const worldId = (seed: number, edits: readonly Edit[]): string =>
+  `#w=${seed}${edits.length > 0 ? `&e=${encodeEdits(edits)}` : ''}`;
 
 /** Reads changes from a link, ignoring any that make no sense. */
 export function decodeEdits(text: string): Edit[] {

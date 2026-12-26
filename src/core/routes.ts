@@ -1,4 +1,4 @@
-import { type Form, How, type World, lineage } from './history.ts';
+import { type Form, How, type World, contactsAt, lineage } from './history.ts';
 import type { Contacts, Village } from './places.ts';
 import { MinHeap, type Point } from './terrain.ts';
 
@@ -104,8 +104,10 @@ export function longWalk(world: World, step: number, pick: number): number[] {
   const far = [...ids].sort(
     (a, b) => Math.hypot(b.x - from.x, b.y - from.y) - Math.hypot(a.x - from.x, a.y - from.y),
   );
+  // People can only take the roads there are by then.
+  const contacts = contactsAt(world, step);
   for (const to of far) {
-    const way = wayBetween(world.contacts, from.id, to.id, settled);
+    const way = wayBetween(contacts, from.id, to.id, settled);
     if (way.length > 0) return way;
   }
   return [from.id];

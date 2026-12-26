@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals';
+import { decodeEdits, worldId } from '../core/edits.ts';
 
 /** What stays on this device between visits. Nothing here ever leaves it unless exported. */
 export interface Saved {
@@ -20,10 +21,20 @@ export interface Kept {
 }
 
 const KEY = 'isogloss';
-/** Long enough never to matter, even after joining the notes of several copies. */
-export const MAX_NOTE = 100_000;
 /** A link within the app, and nothing else. */
 const LINK = /^#w=\d{1,6}[\w=&.-]*$/;
+/** The link to a world written the one way the app writes it, without where to look in it; null if it names none. */
+function plainLink(link: unknown): string | null {
+  if (typeof link !== 'string' || !LINK.test(link)) return null;
+  const q = new URLSearchParams(link.slice(1));
+  const seed = Number(q.get('w'));
+  return seed > 0 ? worldId(seed, decodeEdits(q.get('e') ?? '')) : null;
+}
+/** Two notes about one world as one, without saying anything twice. */
+function joined(a: string, b: string): string {
+  if (a.includes(b)) return a;
+  return b.includes(a) ? b : `${a}\n${b}`;
+}
 const empty = (): Saved => ({ version: 1, days: {}, worlds: [], last: '', ipa: false });
 
 /** Reads saved data from text, dropping whatever isn’t what it should be. */
@@ -39,17 +50,21 @@ export function parseSaved(text: string | null): Saved {
   const { days, worlds, last, ipa } = raw as Record<string, unknown>;
   if (typeof last === 'string' && LINK.test(last)) out.last = last;
   out.ipa = ipa === true;
-  const seen = new Set<string>();
+  const seen = new Map<string, Kept>();
   for (const x of Array.isArray(worlds) ? (worlds as unknown[]) : []) {
     if (typeof x !== 'object' || x === null) continue;
-    const { link, title, note } = x as Record<string, unknown>;
-    if (typeof link !== 'string' || !LINK.test(link) || seen.has(link)) continue;
-    seen.add(link);
-    out.worlds.push({
-      link,
-      title: typeof title === 'string' ? title.slice(0, 100) : link,
-      note: typeof note === 'string' ? note.slice(0, MAX_NOTE) : '',
-    });
+    const { link: written, title, note: noted } = x as Record<string, unknown>;
+    const link = plainLink(written);
+    if (link === null) continue;
+    const note = typeof noted === 'string' ? noted : '';
+    const twin = seen.get(link);
+    if (twin) {
+      twin.note = joined(twin.note, note);
+      continue;
+    }
+    const kept = { link, title: typeof title === 'string' ? title.slice(0, 100) : link, note };
+    seen.set(link, kept);
+    out.worlds.push(kept);
   }
   if (typeof days === 'object' && days !== null) {
     for (const [day, stars] of Object.entries(days)) {
@@ -81,9 +96,7 @@ export function merge(mine: Saved, other: Saved): Saved {
   }
   const worlds = mine.worlds.map((x) => {
     const twin = other.worlds.find((o) => o.link === x.link);
-    if (!twin?.note || x.note.includes(twin.note)) return x;
-    // One of the two may just be the other, written further.
-    return { ...x, note: x.note && !twin.note.includes(x.note) ? `${x.note}\n${twin.note}` : twin.note };
+    return twin ? { ...x, note: joined(x.note, twin.note) } : x;
   });
   const more = other.worlds.filter((o) => !mine.worlds.some((x) => x.link === o.link));
   return { ...mine, days, worlds: [...worlds, ...more] };

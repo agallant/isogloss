@@ -4,7 +4,7 @@
  * their spelling while the sounds move on, until someone loses patience and reforms it.
  */
 import { CONCEPTS, NAME_SLOT, SLOTS, slotOf } from './concepts.ts';
-import { type Form, How, STEPS, type World, snapshotAt } from './history.ts';
+import { type Form, How, STEPS, type World, contactsAt, snapshotAt } from './history.ts';
 import { type Seg, type Word, isV, plain, segDistance, segRoman } from './phon.ts';
 import { CARRIER, MARKS, PICTURES, type Stroke } from './pictures.ts';
 import { Rng, chance } from './rng.ts';
@@ -425,7 +425,7 @@ export function growWriting(world: World): Literacy {
 
 /** The same, a step at a time, so it can be done behind the scenes. */
 export function* growWritingSteps(world: World): Generator<void, Literacy> {
-  const { seed, chronicles, contacts, places } = world;
+  const { seed, chronicles, places } = world;
   const scripts: Script[] = [];
   const scribes: (Scribes | null)[] = chronicles.map(() => null);
   const caches: Map<Seg, number>[] = [];
@@ -461,7 +461,7 @@ export function* growWritingSteps(world: World): Generator<void, Literacy> {
   // Writing starts where many people meet, once or twice in a world, apart from each other.
   const inventions: { place: number; step: number }[] = [];
   const rng = new Rng(seed, 101);
-  const busy = places.villages.map((v) => contacts[v.id]!.reduce((s, c) => s + c.weight, 0));
+  const busy = places.villages.map((v) => world.eras[0]!.contacts[v.id]!.reduce((s, c) => s + c.weight, 0));
   const total = rng.bool(0.6) ? 2 : 1;
   for (let k = 0; k < total; k++) {
     const step = 42 + k * 8 + rng.int(14);
@@ -486,6 +486,7 @@ export function* growWritingSteps(world: World): Generator<void, Literacy> {
       caches.push(new Map());
       begin(place, -1, script, glyphs, MEDIA[places.villages[place]!.setting]!, step);
     }
+    const contacts = contactsAt(world, step);
     const taught = hands.map((h) => h !== undefined);
 
     for (let v = 0; v < chronicles.length; v++) {

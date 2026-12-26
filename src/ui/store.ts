@@ -11,6 +11,7 @@ import {
   makePalette,
   villageName,
 } from '../core/analysis.ts';
+import { type Edit, MAX_SEED, decodeEdits, divergence, encodeEdits, withEdits, worldId } from '../core/edits.ts';
 import { NAME_SLOT } from '../core/concepts.ts';
 import { type Literacy, type Page, growWritingSteps, pageAt } from '../core/writing.ts';
 import type { PuzzleKind } from '../core/puzzles.ts';
@@ -36,9 +37,10 @@ export type Panel =
   | { kind: 'writing'; script?: number; letter?: number; place?: number }
   | { kind: 'puzzles' }
   | { kind: 'puzzle'; type: PuzzleKind; n: number; day?: string }
+  | { kind: 'whatif' }
+  | { kind: 'laws' }
   | { kind: 'world' };
 
-const MAX_SEED = 999_999;
 export const randomSeed = () => 1 + Math.floor(Math.random() * MAX_SEED);
 
 export const seed = signal(0);
@@ -57,6 +59,10 @@ export const panel = computed<Panel | null>(() => panels.value[panels.value.leng
 
 /** How alike villages must be to count as speaking one language. */
 export const threshold = signal(0.7);
+/** How the land of the world on show was changed; empty for an island left alone. */
+export const edits = signal<readonly Edit[]>([]);
+/** The same island left alone, to compare with; null until it has been worked out. */
+export const untouched = signal<World | null>(null);
 /** Who writes, and how; null until it has been worked out. */
 export const literacy = signal<Literacy | null>(null);
 export const palette = signal<Palette | null>(null);
@@ -117,6 +123,8 @@ const moment = computed<Moment | null>(() => {
   }
   return m;
 });
+/** The time the languages on show belong to: a little behind the clock while it runs. */
+export const languagesAt = computed(() => moment.value?.step ?? step.value);
 export const likenessNow = computed(() => moment.value?.like ?? null);
 export const treeNow = computed(() => moment.value?.tree ?? []);
 export const languagesNow = computed<Language[]>(() => {
@@ -156,13 +164,33 @@ export function reachOf(wave: Wave, at: number): number[] {
 
 let running = 0;
 
+/**
+ * Runs something once the browser has seen to touches and painting. Unlike a timer, which waits
+ * 4 ms each time, this carries straight on when there is nothing else to do.
+ */
+const { port1, port2 } = new MessageChannel();
+const waiting: (() => void)[] = [];
+port1.onmessage = () => waiting.shift()?.();
+function soon(run: () => void): void {
+  waiting.push(run);
+  port2.postMessage(0);
+}
+
 /** Grows a world a few steps per frame, so the screen stays alive while it happens. */
-export function growWorld(next: number, then: { step?: number; panels?: Panel[] } = {}): void {
+export function growWorld(
+  next: number,
+  then: { step?: number; panels?: Panel[]; edits?: readonly Edit[] } = {},
+): void {
   const run = ++running;
+  const changes = then.edits ?? [];
+  // An island already grown untouched needn’t be grown again to compare with.
+  const known = next !== seed.value ? null : edits.value.length === 0 ? world.value : untouched.value;
   seed.value = next;
   world.value = null;
   palette.value = null;
   literacy.value = null;
+  edits.value = changes;
+  untouched.value = changes.length > 0 ? known : null;
   playing.value = false;
   progress.value = 0;
   time.value = 0;
@@ -172,10 +200,10 @@ export function growWorld(next: number, then: { step?: number; panels?: Panel[] 
   requestAnimationFrame(() =>
     setTimeout(() => {
       if (run !== running) return;
-      const steps = simulateSteps(planWorld(next));
+      const steps = simulateSteps(withEdits(planWorld(next), changes));
       const slice = () => {
         if (run !== running) return;
-        const until = performance.now() + 30;
+        const until = performance.now() + 11;
         while (performance.now() < until) {
           const r = steps.next();
           if (!r.done) {
@@ -186,10 +214,15 @@ export function growWorld(next: number, then: { step?: number; panels?: Panel[] 
           world.value = r.value;
           progress.value = 1;
           show(r.value, then);
-          teach(r.value, run);
+          behindTheScenes(run, growWritingSteps(r.value), (l) => {
+            literacy.value = l;
+            if (changes.length > 0 && !known) {
+              behindTheScenes(run, simulateSteps(planWorld(next)), (w) => (untouched.value = w));
+            }
+          });
           return;
         }
-        setTimeout(slice);
+        soon(slice);
       };
       slice();
     }),
@@ -208,22 +241,29 @@ function show(w: World, then: { step?: number; panels?: Panel[] }): void {
   }
 }
 
-/** Works out the history of writing behind the scenes, a little at a time. */
-function teach(w: World, run: number): void {
-  const steps = growWritingSteps(w);
+/** Finishes a long piece of work a little at a time, while the world is already on show. */
+function behindTheScenes<T>(run: number, steps: Generator<unknown, T>, done: (result: T) => void): void {
   const slice = () => {
     if (run !== running) return;
-    const until = performance.now() + (playing.value ? 3 : 12);
+    const until = performance.now() + (playing.value ? 3 : 10);
     while (performance.now() < until) {
       const r = steps.next();
       if (!r.done) continue;
-      literacy.value = r.value;
+      done(r.value);
       return;
     }
-    setTimeout(slice, playing.value ? 16 : 0);
+    if (playing.value) setTimeout(slice, 16);
+    else soon(slice);
   };
   setTimeout(slice, 50);
 }
+
+/** How differently each village talks from how it would have if the land had been left alone, as of `languagesAt`. */
+export const changed = computed<number[] | null>(() => {
+  const [w, old] = [world.value, untouched.value];
+  if (!w || !old || edits.value.length === 0) return null;
+  return divergence(old, w, Math.min(...edits.value.map((e) => e.step)), languagesAt.value);
+});
 
 /** Works out the languages of the coming moments a little per frame, ahead of the clock. */
 function* lookAhead(w: World): Generator<void, void> {
@@ -297,14 +337,20 @@ export function openLink(hash: string): void {
       : v !== undefined
         ? [{ kind: 'village', id: v }]
         : [];
+  const changes = decodeEdits(q.get('e') ?? '');
   const then = { step: at ?? (list.length ? STEPS : undefined), panels: list };
-  if (wanted === seed.value && world.value) show(world.value, then);
-  else growWorld(wanted, then);
+  const shown = wanted === seed.value && encodeEdits(changes) === encodeEdits(edits.value);
+  if (shown && world.value) show(world.value, then);
+  else growWorld(wanted, { ...then, edits: changes });
 }
+
+/** The part of the address that says which world it is, whatever is being looked at in it. */
+export const worldLink = (): string => worldId(seed.value, edits.value);
 
 export function linkFor(): string {
   const q = new URLSearchParams({ w: String(seed.value) });
   const p = panel.value;
+  if (edits.value.length > 0) q.set('e', encodeEdits(edits.value));
   q.set('y', String(step.value * STEP_YEARS));
   if (p?.kind === 'village') q.set('v', String(p.id));
   if (p?.kind === 'word') {

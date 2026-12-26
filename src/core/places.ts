@@ -95,7 +95,11 @@ export function stepCost(t: Terrain, i: number, j: number): number {
 }
 
 /** Works out who is in touch with whom by finding the cheapest route between villages. */
-export function findContacts(t: Terrain, villages: readonly Village[]): Contacts {
+export function findContacts(
+  t: Terrain,
+  villages: readonly Village[],
+  cost: (i: number, j: number) => number = (i, j) => stepCost(t, i, j),
+): Contacts {
   const at = new Map(villages.map((v) => [v.cell, v.id]));
   const limit = REACH * 4.5;
   const contacts: Contacts = villages.map(() => []);
@@ -117,7 +121,7 @@ export function findContacts(t: Terrain, villages: readonly Village[]): Contacts
         continue;
       }
       for (const j of t.neighbours[i]!) {
-        const nd = d + stepCost(t, i, j);
+        const nd = d + cost(i, j);
         if (nd < dist[j]!) {
           dist[j] = nd;
           heap.push(j, nd);

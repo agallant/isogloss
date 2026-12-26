@@ -3,16 +3,20 @@ import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { SLOTS } from '../core/concepts.ts';
 import { STEPS, STEP_YEARS } from '../core/history.ts';
 import { chosen } from '../core/writing.ts';
+import { longer } from '../core/edits.ts';
 import type { Point } from '../core/terrain.ts';
 import { PanelBody, panelTitle } from './Panels.tsx';
 import { atPresent, pointAt, puzzleLens, puzzleScene } from './Puzzles.tsx';
+import { compare, finishSketch, sketchScene } from './WhatIf.tsx';
 import { finishWalk, pen, walkScene } from './Walk.tsx';
 import { Atlas, type Lens } from './atlas.ts';
 import { MapView } from './mapview.ts';
 import {
   type Panel,
+  changed,
   closePanel,
   drawing,
+  edits,
   go,
   goBack,
   ipaFirst,
@@ -35,6 +39,7 @@ import {
   time,
   world,
 } from './store.ts';
+import { keep, saved } from './saves.ts';
 import { hush } from './sound.ts';
 import { chartTheme, isDark } from './theme.ts';
 import { updateReady } from './update.ts';
@@ -49,6 +54,7 @@ function lensFor(p: Panel | null): Lens {
     const { script, letter } = chosen(literacy.value, p, step.value);
     return { kind: 'writing', literacy: literacy.value, script: script.id, letter };
   }
+  if (p?.kind === 'whatif' && compare.value && changed.value) return { kind: 'changed', by: changed.value };
   const asked = puzzleLens();
   if (asked !== null) return { kind: 'word', slot: asked };
   return { kind: 'speech', languages: languagesNow.value, languageOf: languageOf.value };
@@ -69,7 +75,9 @@ export function App() {
   const tall = useSignal(false);
 
   useEffect(() => {
-    openLink(location.hash);
+    ipaFirst.value = saved.peek().ipa;
+    // Without a link, go back to where things were left.
+    openLink(location.hash || saved.peek().last);
     const follow = () => {
       if (location.hash !== linkFor()) openLink(location.hash);
       // The address must always name what is on show, so that it can be copied.
@@ -83,7 +91,10 @@ export function App() {
       clearTimeout(settling);
       if (!world.value || playing.value) return;
       const link = linkFor();
-      settling = window.setTimeout(() => history.replaceState(null, '', link), 200);
+      settling = window.setTimeout(() => {
+        history.replaceState(null, '', link);
+        if (saved.peek().last !== link) keep((s) => ({ ...s, last: link }));
+      }, 200);
     });
     return () => {
       clearTimeout(settling);
@@ -116,7 +127,10 @@ export function App() {
         selected: selectedPlace(panel.peek()),
         ipa: ipaFirst.peek(),
         dark: isDark.peek(),
+        edits: edits.peek(),
+        moving: playing.peek(),
         ...walkScene(),
+        ...sketchScene(),
         ...puzzleScene(),
       });
     };
@@ -141,14 +155,16 @@ export function App() {
           ? (at, phase) => {
               if (phase === 'start') line = [];
               else if (phase === 'cancel') line = null;
-              line?.push(at);
-              pen.value = [...(line ?? [])];
-              if (line && phase === 'end') finishWalk(line);
+              if (line) line = longer(line, at, phase === 'end');
+              pen.value = line ?? [];
+              if (!line || phase !== 'end') return;
+              if (panel.peek()?.kind === 'whatif') finishSketch(line);
+              else finishWalk(line);
             }
           : null;
       }),
       effect(() => {
-        if (panel.value?.kind !== 'walk') drawing.value = false;
+        if (panel.value?.kind !== 'walk' && panel.value?.kind !== 'whatif') drawing.value = false;
         // Drawing needs the map in view.
         if (drawing.value) tall.value = false;
       }),
@@ -165,7 +181,7 @@ export function App() {
       effect(() => {
         // Everything the picture depends on.
         void [world.value, time.value, languagesNow.value, ipaFirst.value, panel.value];
-        void [walkScene(), puzzleScene(), puzzleLens(), drawing.value, literacy.value];
+        void [walkScene(), sketchScene(), edits.value, compare.value, changed.value, playing.value, puzzleScene(), puzzleLens(), drawing.value, literacy.value];
         map.background = chartTheme.value.sea;
         map.invalidate();
       }),

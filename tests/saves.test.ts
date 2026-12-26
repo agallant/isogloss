@@ -9,6 +9,8 @@ vi.stubGlobal('localStorage', {
     stored = text;
   },
 });
+let tell: (e: { key: string | null; newValue: string | null }) => void = () => {};
+vi.stubGlobal('addEventListener', (_: string, hear: typeof tell) => (tell = hear));
 const { dayOf, keep, parseSaved, saved, streak } = await import('../src/ui/saves.ts');
 
 describe('saved progress', () => {
@@ -65,6 +67,30 @@ describe('saved progress', () => {
     stored = null;
     keep((s) => ({ ...s, days: { ...s.days, '2026-12-29': [2, null, null] } }));
     expect(Object.keys(parseSaved(stored).days)).toEqual(['2026-12-29']);
+  });
+
+  it('forgets what it still owed when everything is cleared, but not when told of a save', () => {
+    const finish = (day: string) => keep((s) => ({ ...s, days: { ...s.days, [day]: [1, null, null] } }));
+    const days = () => Object.keys(saved.value.days).sort();
+    for (const key of ['isogloss', null]) {
+      stored = null;
+      tell({ key, newValue: null });
+      expect(days()).toEqual([]);
+      full = true;
+      finish('2026-12-28');
+      full = false;
+      // Another tab saves something: what is owed still counts.
+      stored = '{"version":1,"days":{"2026-12-24":[3,1,2]}}';
+      tell({ key: 'isogloss', newValue: stored });
+      expect(days()).toEqual(['2026-12-24', '2026-12-28']);
+      tell({ key: 'other', newValue: null });
+      expect(days()).toEqual(['2026-12-24', '2026-12-28']);
+      stored = null;
+      tell({ key, newValue: null });
+      expect(days()).toEqual([]);
+      finish('2026-12-29');
+      expect(Object.keys(parseSaved(stored).days)).toEqual(['2026-12-29']);
+    }
   });
 
   it('counts days in a row, forgiving today until it is over', () => {

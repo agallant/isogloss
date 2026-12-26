@@ -76,7 +76,10 @@ export function keep(change: Change): void {
 
 globalThis.addEventListener?.('storage', (e) => {
   // The key is null when everything was cleared at once.
-  if (e.key === KEY || e.key === null) saved.value = latest();
+  if (e.key !== KEY && e.key !== null) return;
+  // Whoever clears their progress means what couldn’t be stored as well.
+  if (e.newValue === null) owed = [];
+  saved.value = latest();
 });
 
 // ── Days ─────────────────────────────────────────────────────────────────────────────────────

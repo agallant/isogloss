@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { type Edit, decodeEdits, divergence, encodeEdits, tidyLine, withEdits } from '../src/core/edits.ts';
+import { type Edit, chanceLine, decodeEdits, divergence, encodeEdits, lengthOf, tidyLine, withEdits } from '../src/core/edits.ts';
 import { type Form, STEPS, type World, lineage, planWorld, simulate, snapshotAt } from '../src/core/history.ts';
+import { Rng } from '../src/core/rng.ts';
 import type { Point } from '../src/core/terrain.ts';
 import { growWriting } from '../src/core/writing.ts';
 
@@ -78,6 +79,16 @@ describe('changes in links', () => {
     ];
     expect(decodeEdits(encodeEdits(edits))).toEqual(edits);
     expect(encodeEdits(edits)).toBe(encodeURIComponent(encodeEdits(edits)));
+  });
+
+  it('can be drawn by chance, always long enough to matter', () => {
+    for (const kind of ['ridge', 'strait', 'road'] as const) {
+      for (let n = 0; n < 60; n++) {
+        const line = chanceLine(plan.places.villages, kind, new Rng(5, n));
+        expect(lengthOf(line)).toBeGreaterThan(200);
+        expect(decodeEdits(encodeEdits([{ kind, step: 40, line }]))).toEqual([{ kind, step: 40, line }]);
+      }
+    }
   });
 
   it('are dropped when they make no sense', () => {

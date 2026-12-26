@@ -2,9 +2,10 @@ import { signal } from '@preact/signals';
 import { useMemo } from 'preact/hooks';
 import { languages, likeness, familyTree } from '../core/analysis.ts';
 import { SLOTS, slotOf } from '../core/concepts.ts';
-import { EDIT_STEPS, type Edit, type EditKind, MAX_EDITS, lengthOf, tidyLine } from '../core/edits.ts';
+import { EDIT_STEPS, type Edit, type EditKind, MAX_EDITS, chanceLine, lengthOf, tidyLine } from '../core/edits.ts';
 import { STEPS, STEP_YEARS, type World, snapshotAt } from '../core/history.ts';
 import { toRoman } from '../core/phon.ts';
+import { Rng } from '../core/rng.ts';
 import type { Point } from '../core/terrain.ts';
 import { pen } from './Walk.tsx';
 import { Hear, LinkButton, Section, Spell } from './Word.tsx';
@@ -42,6 +43,8 @@ const tool = signal<EditKind>('ridge');
 const drawn = signal<{ line: Point[]; on: string } | null>(null);
 /** The line drawn but not yet acted on. One drawn on another island means nothing here. */
 const sketched = () => (drawn.value?.on === worldLink() ? drawn.value.line : null);
+/** The last line was too short to do anything with. */
+const short = signal(false);
 /** Whether the map shows what changed, rather than the languages. */
 export const compare = signal(true);
 
@@ -49,7 +52,26 @@ export function finishSketch(line: Point[]): void {
   drawing.value = false;
   const tidy = tidyLine(line);
   // A dab isn’t a mountain range.
-  drawn.value = tidy.length > 1 && lengthOf(tidy) > 60 ? { line: tidy, on: worldLink() } : null;
+  short.value = tidy.length < 2 || lengthOf(tidy) <= 60;
+  drawn.value = short.value ? null : { line: tidy, on: worldLink() };
+}
+
+/** For anyone who can’t draw on the map, or would rather be surprised. */
+function drawByChance(): void {
+  const line = chanceLine(world.value!.places.villages, tool.value, new Rng(seed.value, Date.now()));
+  short.value = false;
+  drawn.value = { line, on: worldLink() };
+}
+
+/** Where the line goes, in words: the villages nearest its ends and middle. */
+function whereabouts(line: readonly Point[]): string {
+  const w = world.value!;
+  const villages = w.places.villages.filter((v) => w.chronicles[v.id]!.founded <= step.value);
+  const names = [line[0]!, line[line.length >> 1]!, line[line.length - 1]!].map(([x, y]) => {
+    const near = [...villages].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]!;
+    return nameOf(near.id);
+  });
+  return `The line starts near ${names[0]}, passes near ${names[1]} and ends near ${names[2]}.`;
 }
 
 export function sketchScene() {
@@ -104,10 +126,14 @@ export function WhatIfPanel() {
               class={`btn${line ? '' : ' primary'}`}
               onClick={() => {
                 drawn.value = null;
+                short.value = false;
                 drawing.value = true;
               }}
             >
               {line ? 'Draw it again' : 'Draw it on the map'}
+            </button>
+            <button type="button" class="btn" onClick={drawByChance}>
+              Leave it to chance
             </button>
             {line && (
               <button
@@ -119,6 +145,9 @@ export function WhatIfPanel() {
               </button>
             )}
           </div>
+          <p role="status" class="fine above">
+            {line ? whereabouts(line) : short.value && 'That line was too short to change much. Try a longer one.'}
+          </p>
         </Section>
       )}
     </>
@@ -180,6 +209,7 @@ function Difference({ by, old, first }: { by: number[]; old: World; first: numbe
           Languages
         </button>
       </div>
+      {compare.value && <p class="fine">The stronger the colour, the more differently people talk.</p>}
       {samples.length > 0 && (
         <>
           <p>

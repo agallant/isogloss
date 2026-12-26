@@ -1,6 +1,6 @@
 import { useSignal } from '@preact/signals';
 import { STEPS } from '../core/history.ts';
-import { Section } from './Word.tsx';
+import { LinkButton, Section } from './Word.tsx';
 import { type Kept, MAX_NOTE, keep, merge, parseCopy, saved } from './saves.ts';
 import { edits, growWorld, ipaFirst, languagesNow, linkFor, open, openLink, randomSeed, seed, worldLink } from './store.ts';
 
@@ -9,6 +9,7 @@ const keepWorlds = (change: (list: Kept[]) => Kept[]) => keep((s) => ({ ...s, wo
 export function WorldPanel() {
   const said = useSignal('');
   const file = useSignal<string | null>(null);
+  const forgotten = useSignal<Kept | null>(null);
   const link = worldLink();
   const mine = saved.value.worlds.find((x) => x.link === link);
 
@@ -82,7 +83,10 @@ export function WorldPanel() {
                 }}
               />
             </label>
-            <button type="button" class="btn" onClick={() => keepWorlds((list) => list.filter((x) => x.link !== link))}>
+            <button type="button" class="btn" onClick={() => {
+              forgotten.value = mine;
+              keepWorlds((list) => list.filter((x) => x.link !== link));
+            }}>
               Forget this world and its notes
             </button>
           </>
@@ -103,6 +107,19 @@ export function WorldPanel() {
               Keep this world
             </button>
           </>
+        )}
+        {forgotten.value && !saved.value.worlds.some((x) => x.link === forgotten.value!.link) && (
+          <p role="status" class="above">
+            {forgotten.value.title} is forgotten.{' '}
+            <LinkButton
+              onClick={() => {
+                const back = forgotten.value!;
+                keepWorlds((list) => (list.some((x) => x.link === back.link) ? list : [back, ...list]));
+              }}
+            >
+              Bring it back
+            </LinkButton>
+          </p>
         )}
         {saved.value.worlds.length > 0 && (
           <ul class="rows above">

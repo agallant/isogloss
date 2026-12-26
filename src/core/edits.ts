@@ -1,7 +1,8 @@
 import { CORE } from './concepts.ts';
 import { type Form, type Plan, STEPS, type World, lineage, snapshotAt } from './history.ts';
-import { findContacts, stepCost } from './places.ts';
+import { type Village, findContacts, stepCost } from './places.ts';
 import { wordDistance } from './phon.ts';
+import type { Rng } from './rng.ts';
 import { type Point, type Terrain, WORLD_H, WORLD_W } from './terrain.ts';
 
 /** Something done to the land at a moment in its history, along a line. */
@@ -96,6 +97,32 @@ export function tidyLine(line: readonly Point[]): Point[] {
     out = out.filter((_, i) => i !== at);
   }
   return out;
+}
+
+/** A line somebody might have drawn: a road between far villages, or a barrier right across the island. */
+export function chanceLine(villages: readonly Village[], kind: EditKind, rng: Rng): Point[] {
+  const far = ([x, y]: Point) => (v: Village) => Math.hypot(v.x - x, v.y - y);
+  const v = rng.pick(villages);
+  const from: Point = [v.x, v.y];
+  if (kind === 'road') {
+    const away = far(from);
+    const there = [...villages].sort((a, b) => away(b) - away(a)).slice(0, Math.ceil(villages.length / 4));
+    const to = rng.pick(there);
+    return tidyLine([from, [(v.x + to.x) / 2 + rng.int(60) - 30, (v.y + to.y) / 2 + rng.int(60) - 30], [to.x, to.y]]);
+  }
+  // Halfway to the middle, so that it parts the island rather than trimming its edge.
+  const n = villages.length;
+  const middle: Point = [villages.reduce((s, o) => s + o.x, 0) / n, villages.reduce((s, o) => s + o.y, 0) / n];
+  const [x, y] = [(from[0] + middle[0]) / 2, (from[1] + middle[1]) / 2];
+  const turn = (rng.int(180) * Math.PI) / 180;
+  const line: Point[] = [];
+  for (let d = -2000; d <= 2000; d += 50) {
+    const p: Point = [x + Math.cos(turn) * d, y + Math.sin(turn) * d];
+    if (p[0] < 0 || p[0] > WORLD_W || p[1] < 0 || p[1] > WORLD_H) continue;
+    const sway = Math.sin(d / 130 + turn * 7) * 22;
+    line.push([p[0] - Math.sin(turn) * sway, p[1] + Math.cos(turn) * sway]);
+  }
+  return tidyLine(line);
 }
 
 export const lengthOf = (line: readonly Point[]): number =>

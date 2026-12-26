@@ -51,8 +51,20 @@ describe('saved progress', () => {
     stored = '{"version":1,"days":{"2026-12-24":[3,1,2]}}';
     full = false;
     keep((s) => ({ ...s, days: { ...s.days, '2026-12-27': [3, null, null] } }));
-    expect(Object.keys(parseSaved(stored).days).sort()).toEqual(['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27']);
-    expect(parseSaved(stored).days['2026-12-24']).toEqual([3, 1, 2]);
+    expect(parseSaved(stored).days).toEqual({
+      '2026-12-24': [3, 1, 2],
+      '2026-12-25': [1, null, null],
+      '2026-12-26': [2, null, null],
+      '2026-12-27': [3, null, null],
+    });
+  });
+
+  it('forgets what was cleared elsewhere', () => {
+    stored = null;
+    keep((s) => ({ ...s, days: { ...s.days, '2026-12-28': [1, null, null] } }));
+    stored = null;
+    keep((s) => ({ ...s, days: { ...s.days, '2026-12-29': [2, null, null] } }));
+    expect(Object.keys(parseSaved(stored).days)).toEqual(['2026-12-29']);
   });
 
   it('counts days in a row, forgiving today until it is over', () => {

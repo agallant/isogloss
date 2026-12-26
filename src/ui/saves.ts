@@ -52,8 +52,8 @@ let owed: Change[] = [];
 /** Everything known now: what is stored, which another tab may just have changed, and what is owed. */
 function latest(): Saved {
   try {
-    const text = localStorage.getItem(KEY);
-    if (text !== null) stored = parseSaved(text);
+    // Nothing there means it was cleared, so it must not come back from memory.
+    stored = parseSaved(localStorage.getItem(KEY));
   } catch {
     // Then what was last seen will have to do.
   }
@@ -75,7 +75,8 @@ export function keep(change: Change): void {
 }
 
 globalThis.addEventListener?.('storage', (e) => {
-  if (e.key === KEY) saved.value = latest();
+  // The key is null when everything was cleared at once.
+  if (e.key === KEY || e.key === null) saved.value = latest();
 });
 
 // ── Days ─────────────────────────────────────────────────────────────────────────────────────

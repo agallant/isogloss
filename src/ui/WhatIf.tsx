@@ -202,7 +202,8 @@ function Difference({ by, old, first }: { by: number[]; old: World; first: numbe
     <>
       <p>
         By {at * STEP_YEARS}, {differ} of {w.chronicles.length} villages speak differently from how they
-        would have, and there {now === 1 ? 'is 1 language' : `are ${now} languages`} instead of {before}.
+        would have, and there {now === 1 ? 'is 1 language' : `are ${now} languages`}
+        {now === before ? ', as there would have been' : ` instead of ${before}`}.
       </p>
       <div class="toggle" role="group" aria-label="The map shows">
         <button type="button" aria-pressed={compare.value} onClick={() => (compare.value = true)}>

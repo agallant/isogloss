@@ -21,8 +21,8 @@ Open it: **<https://agallant.github.io/isogloss/>**
   spelling words the way their ancestors said them.
 - **Solve puzzles**: find where a stranger is from, work out a lost word, read an old stone. There
   is a new expedition every day, the same for everybody.
-- **Ask what if.** Raise mountains, cut a strait or build a road in any year, and compare what
-  came of it with what would have happened.
+- **Ask what if.** Raise mountains, cut a strait or build a road in almost any year (100 to 2800), and
+  compare what came of it with what would have happened.
 - **Keep worlds** with notes, share them as links, and save everything to a file.
 
 The goals it was built to, with how each is checked, are in [docs/VISION.md](docs/VISION.md).

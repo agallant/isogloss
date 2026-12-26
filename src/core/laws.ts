@@ -143,24 +143,24 @@ class Site {
  */
 function map(w: Word, f: (at: Site) => Out): Word {
   const at = new Site(w);
-  const out: Seg[] = [];
+  // Most laws leave most words alone, so nothing is copied until something changes.
+  let out: Seg[] | null = null;
   let stress = -1;
-  let changed = false;
   for (let i = 0; i < w.s.length; i++) {
     at.i = i;
     const r = f(at);
     if (r === undefined || r === w.s[i] || (r === null && i === w.stress)) {
-      if (i === w.stress) stress = out.length;
-      out.push(w.s[i]!);
+      if (i === w.stress) stress = out ? out.length : i;
+      out?.push(w.s[i]!);
       continue;
     }
-    changed = true;
+    out ??= w.s.slice(0, i);
     if (r === null) continue;
     const list = typeof r === 'number' ? [r] : r;
     if (i === w.stress) stress = out.length + Math.max(0, list.findIndex(isV));
     out.push(...list);
   }
-  return changed ? tidy(out, stress) : w;
+  return out ? tidy(out, stress) : w;
 }
 
 const S = Object.fromEntries(
@@ -172,8 +172,12 @@ const S = Object.fromEntries(
     .map((k) => [k, seg(k)]),
 ) as Record<string, Seg>;
 
-const is = (x: Seg | undefined, ...names: string[]): boolean =>
-  x !== undefined && names.some((n) => plain(x) === S[n]);
+const is = (x: Seg | undefined, ...names: string[]): boolean => {
+  if (x === undefined) return false;
+  const p = plain(x);
+  for (const n of names) if (p === S[n]) return true;
+  return false;
+};
 /** Swaps the basic sound but keeps length, nasality and tone. */
 const swap = (x: Seg, name: string): Seg => x - plain(x) + S[name]!;
 const front = (x: Seg | undefined): boolean =>

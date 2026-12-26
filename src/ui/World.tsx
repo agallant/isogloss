@@ -96,13 +96,12 @@ export function WorldPanel() {
             <button
               type="button"
               class="btn"
-              onClick={() =>
-                keepWorlds((list) => {
-                  // Another tab may have kept it already, and have notes on it.
-                  if (list.some((x) => x.link === link)) return list;
-                  return [{ link, title: `Island of the ${languagesNow.value[0]?.name ?? seed.value}`, note: '' }, ...list];
-                })
-              }
+              onClick={() => {
+                // Named now: if it can’t be stored at once, another world may be on show by the time it is.
+                const title = `Island of the ${languagesNow.value[0]?.name ?? seed.value}`;
+                // Another tab may have kept it already, and have notes on it.
+                keepWorlds((list) => (list.some((x) => x.link === link) ? list : [{ link, title, note: '' }, ...list]));
+              }}
             >
               Keep this world
             </button>
@@ -163,8 +162,8 @@ export function WorldPanel() {
             type="checkbox"
             checked={ipaFirst.value}
             onChange={(e) => {
-              ipaFirst.value = e.currentTarget.checked;
-              keep((s) => ({ ...s, ipa: ipaFirst.value }));
+              const ipa = (ipaFirst.value = e.currentTarget.checked);
+              keep((s) => ({ ...s, ipa }));
             }}
           />
           <span>Write words in the phonetic alphabet</span>

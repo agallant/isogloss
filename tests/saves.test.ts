@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
 let stored: string | null = null;
+let notebook: string | null = null;
 let full = false;
 vi.stubGlobal('localStorage', {
-  getItem: () => stored,
-  setItem: (_: string, text: string) => {
+  getItem: (key: string) => (key === 'isogloss' ? stored : notebook),
+  setItem: (key: string, text: string) => {
     if (full) throw new Error('full');
-    stored = text;
+    if (key === 'isogloss') stored = text;
+    else notebook = text;
   },
 });
 let tell: (e: { key: string | null; newValue: string | null }) => void = () => {};
@@ -93,6 +95,18 @@ describe('saved progress', () => {
       finish('2026-12-29');
       expect(Object.keys(parseSaved(stored).days)).toEqual(['2026-12-29']);
     }
+  });
+
+  it('keeps the notebook when an older version of the app stores its results', () => {
+    const kept = { link: '#w=5', title: 'Five', note: 'Hills' };
+    keep((s) => ({ ...s, worlds: [kept], ipa: true }));
+    // It knows only the days, and writes nothing else back.
+    stored = JSON.stringify({ version: 1, days: { '2026-12-25': [2, 2, 2] } });
+    tell({ key: 'isogloss', newValue: stored });
+    expect(saved.value).toMatchObject({ worlds: [kept], ipa: true, days: { '2026-12-25': [2, 2, 2] } });
+    keep((s) => ({ ...s, last: '#w=5' }));
+    expect(parseSaved(stored).days).toEqual({ '2026-12-25': [2, 2, 2] });
+    expect(parseSaved(notebook)).toMatchObject({ worlds: [kept], last: '#w=5', ipa: true });
   });
 
   it('keeps worlds and notes, and only links that belong to the app', () => {

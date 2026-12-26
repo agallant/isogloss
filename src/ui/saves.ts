@@ -20,7 +20,11 @@ export interface Kept {
   note: string;
 }
 
-const KEY = 'isogloss';
+/**
+ * Where it is kept. The first version of the app knows only puzzle results and writes them back
+ * without anything else it finds, so whatever came later has a place of its own.
+ */
+const KEYS = { results: 'isogloss', notebook: 'isogloss-notebook' };
 /** A link within the app, and nothing else. */
 const LINK = /^#w=\d{1,6}[\w=&.-]*$/;
 /** The link to a world written the one way the app writes it, without where to look in it; null if it names none. */
@@ -109,9 +113,18 @@ export function merge(mine: Saved, other: Saved): Saved {
   return { ...mine, days, worlds: [...worlds, ...more] };
 }
 
+function read(): Saved {
+  const { days } = parseSaved(localStorage.getItem(KEYS.results));
+  return { ...parseSaved(localStorage.getItem(KEYS.notebook)), days };
+}
+function write({ version, days, ...notebook }: Saved): void {
+  localStorage.setItem(KEYS.results, JSON.stringify({ version, days }));
+  localStorage.setItem(KEYS.notebook, JSON.stringify({ version, ...notebook }));
+}
+
 function load(): Saved {
   try {
-    return parseSaved(localStorage.getItem(KEY));
+    return read();
   } catch {
     return empty(); // Storage can be switched off altogether.
   }
@@ -131,7 +144,7 @@ export const unsaved = signal(false);
 function latest(): Saved {
   try {
     // Nothing there means it was cleared, so it must not come back from memory.
-    stored = parseSaved(localStorage.getItem(KEY));
+    stored = read();
   } catch {
     // Then what was last seen will have to do.
   }
@@ -144,7 +157,7 @@ export function keep(change: Change): void {
   const next = latest();
   saved.value = next;
   try {
-    localStorage.setItem(KEY, JSON.stringify(next));
+    write(next);
     stored = next;
     owed = [];
   } catch {
@@ -155,7 +168,7 @@ export function keep(change: Change): void {
 
 globalThis.addEventListener?.('storage', (e) => {
   // The key is null when everything was cleared at once.
-  if (e.key !== KEY && e.key !== null) return;
+  if (e.key !== null && !Object.values(KEYS).includes(e.key)) return;
   // Whoever clears their progress means what couldn’t be stored as well.
   if (e.newValue === null) owed = [];
   unsaved.value = owed.length > 0;

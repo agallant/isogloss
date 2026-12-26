@@ -420,12 +420,16 @@ function gapCost(x: Seg): number {
 }
 const SCHWA = vowel(Height.CloseMid, Back.Central);
 
-/** Lines two words up sound by sound; null marks a gap. */
-export function align(a: Word, b: Word): { cost: number; pairs: [Seg | null, Seg | null][] } {
+/** The cheapest way to line up every start of `a` with every start of `b`, the whole words last. */
+let table = new Float64Array(400);
+function costs(a: Word, b: Word): Float64Array {
   const n = a.s.length;
   const m = b.s.length;
   const width = m + 1;
-  const cost = new Float64Array((n + 1) * width);
+  // One table serves every call, as words are compared by the hundred thousand.
+  if (table.length < (n + 1) * width) table = new Float64Array((n + 1) * width);
+  const cost = table;
+  cost[0] = 0;
   for (let i = 1; i <= n; i++) cost[i * width] = cost[(i - 1) * width]! + gapCost(a.s[i - 1]!);
   for (let j = 1; j <= m; j++) cost[j] = cost[j - 1]! + gapCost(b.s[j - 1]!);
   for (let i = 1; i <= n; i++) {
@@ -437,6 +441,15 @@ export function align(a: Word, b: Word): { cost: number; pairs: [Seg | null, Seg
       );
     }
   }
+  return cost;
+}
+
+/** Lines two words up sound by sound; null marks a gap. */
+export function align(a: Word, b: Word): { cost: number; pairs: [Seg | null, Seg | null][] } {
+  const n = a.s.length;
+  const m = b.s.length;
+  const width = m + 1;
+  const cost = costs(a, b);
   const pairs: [Seg | null, Seg | null][] = [];
   let i = n;
   let j = m;
@@ -460,5 +473,7 @@ export function align(a: Word, b: Word): { cost: number; pairs: [Seg | null, Seg
 /** 0 for identical words, 1 for words with nothing in common. */
 export function wordDistance(a: Word, b: Word): number {
   if (a.key === b.key) return 0;
-  return Math.min(1, align(a, b).cost / (0.6 * Math.max(a.s.length, b.s.length)));
+  const n = a.s.length;
+  const m = b.s.length;
+  return Math.min(1, costs(a, b)[n * (m + 1) + m]! / (0.6 * Math.max(n, m)));
 }

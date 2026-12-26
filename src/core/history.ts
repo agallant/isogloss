@@ -23,7 +23,7 @@ import {
   placeVillages,
 } from './places.ts';
 import { type Proto, join, makeProto } from './proto.ts';
-import { Rng, chance, hash } from './rng.ts';
+import { Rng, chance, hash, mix } from './rng.ts';
 import { type Terrain, makeTerrain } from './terrain.ts';
 
 export const STEP_YEARS = 25;
@@ -177,6 +177,10 @@ interface State {
   inventory: Inventory | null;
 }
 
+/** How readily each meaning gets a new word, and how readily it takes a foreign one. */
+const RESTLESS = CONCEPTS.map((c) => (1 - c.stable) ** 1.5);
+const TRADED = CONCEPTS.map((c) => c.loan ** 1.5);
+
 /** Words that would sound alike or have almost nothing left invite replacement. */
 function isWorn(forms: readonly Form[], slot: number): boolean {
   const { word } = forms[slot]!;
@@ -195,20 +199,52 @@ export interface Inventory {
   longV: boolean;
 }
 
-export function inventoryOf(words: Iterable<Word>): Inventory {
+export function inventoryOf(words: readonly Word[]): Inventory {
   const out: Inventory = { sounds: new Set(), longC: false, longV: false };
-  const seen = new Uint8Array(1 << 13);
-  for (const w of words) {
-    for (const x of w.s) {
-      if (seen[x]) continue;
-      seen[x] = 1;
+  // This runs whenever a village borrows a word, so it is written to be quick: a sound was seen
+  // in this call if it carries this call's number.
+  const call = ++calls;
+  for (let i = 0; i < words.length; i++) {
+    const { s } = words[i]!;
+    for (let k = 0; k < s.length; k++) {
+      const x = s[k]!;
+      if (seen[x] === call) continue;
+      seen[x] = call;
       out.sounds.add(withLong(x, false));
       if (long(x)) out[isV(x) ? 'longV' : 'longC'] = true;
     }
   }
   return out;
 }
-const soundsIn = (forms: readonly Form[]) => inventoryOf(forms.map((f) => f.word));
+const seen = new Uint32Array(1 << 13);
+let calls = 0;
+
+/**
+ * Whether a language can take a word just as it is: `adapt` would change nothing. It says no to
+ * any word with a long sound, which takes the whole inventory to judge. Most borrowed words pass,
+ * and a few of the language's own words are enough to show it.
+ */
+export function fits(w: Word, words: readonly Word[]): boolean {
+  const wanted = ++calls;
+  let missing = 0;
+  for (let i = 0; i < w.s.length; i++) {
+    const x = w.s[i]!;
+    if (long(x) || x === w.s[i - 1]) return false;
+    if (seen[x] === wanted) continue;
+    seen[x] = wanted;
+    missing++;
+  }
+  for (let i = 0; i < words.length && missing > 0; i++) {
+    const { s } = words[i]!;
+    for (let k = 0; k < s.length; k++) {
+      const x = withLong(s[k]!, false);
+      if (seen[x] !== wanted) continue;
+      seen[x] = 0;
+      missing--;
+    }
+  }
+  return missing === 0;
+}
 
 /** Says a foreign word with the sounds one's own language has. */
 export function adapt(w: Word, { sounds, longC, longV }: Inventory): Word {
@@ -338,14 +374,21 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
     }
     return k;
   };
-  const outcome = (law: number, w: Known): Known => (w.after[law] ??= known(LAWS[law]!.run(w)));
+  const outcome = (law: number, w: Known): Known => {
+    const before = w.after[law];
+    if (before) return before;
+    const word = LAWS[law]!.run(w);
+    // Most laws leave most words alone, and give back the very word they were given.
+    return (w.after[law] = word === w ? w : known(word));
+  };
   const setForm = (st: State, slot: number, form: Form) => {
     st.forms[slot] = form;
     st.words[slot] = known(form.word);
     st.dirty = true;
     st.inventory = null;
   };
-  const inventory = (st: State) => (st.inventory ??= soundsIn(st.forms));
+  const inventory = (st: State) => (st.inventory ??= inventoryOf(st.words));
+  const borrowed = (st: State, w: Word) => (fits(w, st.words) ? w : adapt(w, inventory(st)));
 
   // ── Founding ─────────────────────────────────────────────────────────────────────────────
   const nameVillage = (v: Village, forms: readonly Form[], step: number): Form => {
@@ -454,12 +497,12 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
       const law = LAWS[i]!;
       let hits = 0;
       let shrink = 0;
-      const before = new Set<string>();
-      const after = new Set<string>();
+      const before = new Set<Known>();
+      const after = new Set<Known>();
       for (const w of sample) {
         const r = outcome(i, w);
-        before.add(w.key);
-        after.add(r.key);
+        before.add(w);
+        after.add(r);
         if (r !== w) hits++;
         shrink += w.s.length - r.s.length;
       }
@@ -493,7 +536,7 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
     const st = states[place]!;
     const rng = new Rng(seed, 54, step, place);
     const slot = rng.weighted(
-      CONCEPTS.map((c, i) => (1 - c.stable) ** 1.5 * (isWorn(st.forms, i) ? 14 : 1)),
+      CONCEPTS.map((_, i) => RESTLESS[i]! * (isWorn(st.forms, i) ? 14 : 1)),
     );
     const sources = CONCEPTS[slot]!.from;
     if (sources.length === 0) return;
@@ -653,6 +696,7 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
       if (roll(64, step, v.id) < 0.0012) innovateSyntax(v.id, step);
       if (roll(65, step, v.id) < 0.12) levelOne(v.id, step);
 
+      const dice = hash(seed, 66, step, v.id);
       for (const c of contacts[v.id]!) {
         const other = states[c.to];
         if (!other) continue;
@@ -660,7 +704,7 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
         const likely = c.weight * Math.max(TUNING.catchSound, TUNING.catchWord) * (0.015 + 0.985 * kin);
         for (const { wave } of news[c.to]!) {
           // The dice are cheaper than the memory, and most of the time they say no.
-          const luck = roll(66, step, v.id, wave.id);
+          const luck = (mix(dice, wave.id) >>> 0) / 4294967296;
           if (luck >= likely || st.held.has(wave.id)) continue;
           const catching = wave.kind === 'sound' ? TUNING.catchSound : TUNING.catchWord;
           // Strangers' ways of pronouncing rarely rub off, but it happens.
@@ -674,7 +718,7 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
             // They may have replaced the word themselves since.
             if (theirs.ety !== wave.ety || theirs.ety === st.forms[slot]!.ety) continue;
             setForm(st, slot, {
-              word: adapt(theirs.word, inventory(st)),
+              word: borrowed(st, theirs.word),
               ety: theirs.ety,
               how: kin > 0.25 ? How.Spread : How.Loan,
               step,
@@ -695,12 +739,12 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
         if (kin < 0.5 && roll(67, step, v.id, c.to) < c.weight * 0.16 * (1 - kin)) {
           const rng = new Rng(seed, 68, step, v.id, c.to);
           const slot = rng.weighted(
-            CONCEPTS.map((k, i) => (st.forms[i]!.ety === other.forms[i]!.ety ? 0 : k.loan ** 1.5)),
+            CONCEPTS.map((_, i) => (st.forms[i]!.ety === other.forms[i]!.ety ? 0 : TRADED[i]!)),
           );
           if (slot >= 0) {
             const theirs = other.forms[slot]!;
             setForm(st, slot, {
-              word: adapt(theirs.word, inventory(st)),
+              word: borrowed(st, theirs.word),
               ety: theirs.ety,
               how: How.Loan,
               step,
@@ -748,7 +792,7 @@ export function* simulateSteps(plan: Plan): Generator<number, World> {
     const st = states[place]!;
     const src = states[from]!;
     const mine = st.forms;
-    const inv = soundsIn(src.forms);
+    const inv = inventory(src);
     st.forms = [...src.forms];
     st.words = [...src.words];
     const keep = (slot: number) => {

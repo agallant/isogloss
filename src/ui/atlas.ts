@@ -26,6 +26,8 @@ export interface Scene {
   dark: boolean;
   /** Villages to mark in addition, such as the stops on a walk. */
   marked?: readonly number[];
+  /** Villages to fade, as when they have been ruled out. */
+  faded?: ReadonlySet<number>;
   /** A line to draw between places, as for a walk. */
   route?: Point[];
   hideNames?: boolean;
@@ -109,11 +111,11 @@ export class Atlas {
   }
 
   /** The settled village nearest to a point, if one is close enough to mean. */
-  villageAt([x, y]: Point, reach: number, step: number): number | null {
+  villageAt([x, y]: Point, reach: number, step: number, faded?: ReadonlySet<number>): number | null {
     let best: number | null = null;
     let least = reach;
     for (const v of this.world.places.villages) {
-      if (this.world.chronicles[v.id]!.founded > step) continue;
+      if (this.world.chronicles[v.id]!.founded > step || faded?.has(v.id)) continue;
       const d = Math.hypot(v.x - x, v.y - y);
       if (d < least) {
         least = d;
@@ -168,6 +170,7 @@ export class Atlas {
         if (colour) paint(v, colour, 1);
       });
     }
+    for (const v of scene.faded ?? []) paint(v, scene.dark ? 'rgb(27, 36, 41)' : 'rgb(236, 233, 224)', 0.86);
     ctx.globalAlpha = 1;
   }
 
@@ -304,7 +307,9 @@ export class Atlas {
     const step = Math.floor(scene.time);
     const { lens, selected } = scene;
     const { places, chronicles, origins } = this.world;
-    const settled = places.villages.filter((v) => chronicles[v.id]!.founded <= step);
+    const settled = places.villages.filter(
+      (v) => chronicles[v.id]!.founded <= step && !scene.faded?.has(v.id),
+    );
     const boxes: [number, number, number, number][] = [];
     const free = (x: number, y: number, w: number, h: number) =>
       boxes.every(([a, b, c, d]) => x + w < a || a + c < x || y + h < b || b + d < y);

@@ -290,6 +290,13 @@ export function spell(script: Script, w: Word, cache = new Map<Seg, number>()): 
   return out.length ? out : [carrier];
 }
 
+/** Which sound each letter of a word stood for when it was written down. */
+export function values(script: Script, heard: Word): [letter: number, sound: Seg][] {
+  return heard.s
+    .filter((x) => script.kind !== 'abjad' || !isV(x))
+    .map((x) => [letterFor(script, x), plain(x)]);
+}
+
 /** The letters of a spelling in ours, e.g. “knight” for something now said [nait]. */
 export function transliterate(script: Script, s: Spelling): string {
   const { kind, letters, silent } = script;
@@ -632,13 +639,33 @@ export function pathOf(strokes: readonly Stroke[], medium: Medium, x = 0, y = 0,
     .join('');
 }
 
-export function inscribe(script: Script, page: Page, letters: readonly number[]): Inscription {
+/** The signs as they are cut: letters, some of which carry another as a mark. */
+export function signsOf(script: Script, letters: readonly number[]): { base: number; mark?: number }[] {
   const signs: { base: number; mark?: number }[] = [];
   for (const l of letters) {
     const last = signs[signs.length - 1];
     if (script.letters[l]!.mark && last) last.mark = l;
     else signs.push({ base: l });
   }
+  return signs;
+}
+
+/**
+ * Tells inscriptions apart in words, without saying how they sound: signs are numbered in the
+ * order they are first met, so the same number is always the same sign.
+ */
+export function signNamer(script: Script): (letters: readonly number[]) => string {
+  const signs: number[] = [];
+  const marks: number[] = [];
+  const nth = (list: number[], l: number) => (list.includes(l) ? list.indexOf(l) + 1 : list.push(l));
+  return (letters) =>
+    signsOf(script, letters)
+      .map(({ base, mark }) => `sign ${nth(signs, base)}${mark === undefined ? '' : ` with mark ${nth(marks, mark)}`}`)
+      .join(', ');
+}
+
+export function inscribe(script: Script, page: Page, letters: readonly number[]): Inscription {
+  const signs = signsOf(script, letters);
   const marked = script.kind === 'abugida' ? 40 : 0;
   const cell = 122;
   const down = script.direction === 'down';

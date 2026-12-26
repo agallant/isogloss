@@ -55,7 +55,15 @@ function Sign({ glyph, medium, size = 34 }: { glyph: Glyph; medium: Medium; size
   );
 }
 
-export function Inscribed({ script, page, slot, size = 24 }: { script: Script; page: Page; slot: number; size?: number }) {
+export function Inscribed(p: {
+  script: Script;
+  page: Page;
+  slot: number;
+  size?: number;
+  /** What to read out in place of the usual reading. */
+  label?: string;
+}) {
+  const { script, page, slot, size = 24 } = p;
   const spelling = page.spelled[slot]!;
   const { paths, width, height } = inscribe(script, page, spelling.letters);
   const k = (script.direction === 'down' ? size * 0.85 : size) / 122;
@@ -66,7 +74,7 @@ export function Inscribed({ script, page, slot, size = 24 }: { script: Script; p
       width={width * k}
       height={height * k}
       role="img"
-      aria-label={`Written ${transliterate(script, spelling)}`}
+      aria-label={p.label ?? `Written ${transliterate(script, spelling)}`}
     >
       {paths.map((d, i) => (
         <path key={i} d={d} />

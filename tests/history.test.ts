@@ -15,6 +15,7 @@ import {
   STEPS,
   type World,
   adapt,
+  fits,
   formAt,
   inventoryOf,
   irregulars,
@@ -195,6 +196,24 @@ describe('history', () => {
     for (const how of [How.Compound, How.Shift, How.Loan, How.Spread, How.Inflect, How.Level]) {
       expect(made.get(how) ?? 0, `kind ${how}`).toBeGreaterThan(20);
     }
+  });
+
+  it('takes a word as it is only when saying it with its own sounds would change nothing', () => {
+    let taken = 0;
+    for (const w of worlds) {
+      const words = w.chronicles.map((c) => c.snapshots.at(-1)!.forms.map((f) => f.word));
+      for (let v = 0; v < words.length; v += 5) {
+        const own = words[v]!;
+        for (const word of words[(v + 7) % words.length]!) {
+          if (!fits(word, own)) continue;
+          taken++;
+          expect(adapt(word, inventoryOf(own)).key).toBe(word.key);
+        }
+      }
+    }
+    expect(taken).toBeGreaterThan(200);
+    expect(fits(parse('ˈpaːta'), [parse('ˈpaːta')])).toBe(false);
+    expect(fits(parse('ˈpʰa'), [parse('ˈpata')])).toBe(false);
   });
 
   it('says foreign words with sounds of its own', () => {

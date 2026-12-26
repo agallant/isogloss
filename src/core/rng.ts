@@ -6,13 +6,16 @@
  */
 export function hash(...values: number[]): number {
   let h = 0x9e3779b9;
-  for (const v of values) {
-    h ^= v | 0;
-    h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
-    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-    h ^= h >>> 16;
-  }
+  for (const v of values) h = mix(h, v);
   return h >>> 0;
+}
+
+/** Takes one more value into a hash: `mix(hash(a, b), c)` is `hash(a, b, c)`, give or take its sign. */
+export function mix(h: number, v: number): number {
+  h ^= v | 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return h ^ (h >>> 16);
 }
 
 /** A uniform number in [0, 1) that depends only on the arguments. */

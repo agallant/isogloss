@@ -19,6 +19,8 @@ Open it: **<https://agallant.github.io/isogloss/>**
 - **Be told the story of the island**: who landed, which sound change travelled furthest, whose
   language was given up, which two words nobody would guess are the same. All of it is found in that
   island's own history.
+- **Do the detective work**: lay two villages side by side to find which sounds answer each other, or
+  work out which changes, in which order, turned a village's old words into today's.
 - **Hear one small tale** as every village tells it in any century, and follow a line of it for
   3,000 years while words wear down into grammar.
 - **Walk across the island** and hear one word change from village to village.
@@ -63,6 +65,7 @@ npm run preview    # serves dist/, to try installing and offline use
 | `src/core/history.ts` | The simulation: settlement, contact, sound change, loans, new words |
 | `src/core/grammar.ts` | How words wear down into grammar, worked out from the finished history |
 | `src/core/story.ts` | Looks through a finished history for the story it tells |
+| `src/core/workbench.ts` | Compares two villages, and makes the puzzle of the missing years |
 | `src/core/voice.ts` | The speech synthesiser, which builds every sound from formants |
 | `src/ui/` | The chart (canvas) and the controls (Preact) |
 | `pwa/` | A small Vite plugin that writes the manifest and the service worker |

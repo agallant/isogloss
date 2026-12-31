@@ -8,6 +8,7 @@ import type { Point } from '../core/terrain.ts';
 import { PanelBody, panelTitle } from './Panels.tsx';
 import { atPresent, pointAt, puzzleLens, puzzleScene } from './Puzzles.tsx';
 import { compare, finishSketch, sketchScene } from './WhatIf.tsx';
+import { missingAt } from './Workbench.tsx';
 import { finishWalk, pen, walkScene } from './Walk.tsx';
 import { toldAt } from './Tale.tsx';
 import { partNow } from './Story.tsx';
@@ -79,10 +80,14 @@ const selectedPlace = (p: Panel | null): number | null =>
       ? (p.place ?? null)
       : p?.kind === 'tale' && world.value
         ? toldAt(p)
-        : null;
+        : p?.kind === 'compare'
+          ? p.b
+          : missingAt(p);
 
 const marked = (): readonly number[] => {
-  const one = selectedPlace(panel.value);
+  const p = panel.value;
+  if (p?.kind === 'compare') return [p.a, p.b];
+  const one = selectedPlace(p);
   return partNow()?.places ?? (one === null ? [] : [one]);
 };
 
@@ -162,6 +167,8 @@ export function App() {
       // While a word or a letter is on the map, tapping compares villages instead of leaving it.
       if (p?.kind === 'word' || p?.kind === 'writing' || p?.kind === 'grammar' || p?.kind === 'tale') {
         replace({ ...p, place: hit });
+      } else if (p?.kind === 'compare') {
+        if (hit !== p.a) replace({ ...p, b: hit });
       } else if (p?.kind === 'puzzle') pointAt(hit);
       else open({ kind: 'village', id: hit });
     };

@@ -42,6 +42,8 @@ export type Panel =
   | { kind: 'grammar'; piece?: Piece; place?: number }
   | { kind: 'story'; at: number }
   | { kind: 'welcome' }
+  | { kind: 'compare'; a: number; b: number }
+  | { kind: 'missing'; n: number }
   | { kind: 'puzzles' }
   | { kind: 'puzzle'; type: PuzzleKind; n: number; day?: string }
   | { kind: 'whatif' }
@@ -366,11 +368,12 @@ export function pause(): void {
 const valid = (list: Panel[], w: World) =>
   list.filter(
     (p) =>
+      !(p.kind === 'compare' && Math.max(p.a, p.b) >= w.chronicles.length) &&
       !(p.kind === 'village' && p.id >= w.chronicles.length) &&
       !((p.kind === 'word' || p.kind === 'tale') && (p.place ?? 0) >= w.chronicles.length),
   );
 
-/** Reads a shared link: #w=seed&y=year&v=village, with &s=word slot &t=line of the tale (0 for all of it) or &p=part of the story. */
+/** Reads a shared link: #w=seed&y=year&v=village, with &b=village to compare it with, &s=word slot &t=line of the tale (0 for all of it) or &p=part of the story. */
 export function openLink(hash: string, welcome = false): void {
   const q = new URLSearchParams(hash.replace(/^#/, ''));
   const int = (key: string, max: number): number | undefined => {
@@ -387,8 +390,11 @@ export function openLink(hash: string, welcome = false): void {
   const at = y === undefined ? undefined : Math.floor(y / STEP_YEARS);
   const t = int('t', TALE.length);
   const part = int('p', 20);
+  const b = int('b', 999);
   const list: Panel[] =
-    t !== undefined
+    v !== undefined && b !== undefined
+      ? [{ kind: 'compare', a: v, b }]
+      : t !== undefined
       ? [{ kind: 'tale', ...(v === undefined ? {} : { place: v }), ...(t > 0 ? { line: t - 1 } : {}) }]
       : s !== undefined
       ? [v === undefined ? { kind: 'word', slot: s } : { kind: 'word', slot: s, place: v }]
@@ -417,6 +423,10 @@ export function linkFor(): string {
   const p = panel.value;
   if (edits.value.length > 0) q.set('e', encodeEdits(edits.value));
   q.set('y', String(step.value * STEP_YEARS));
+  if (p?.kind === 'compare') {
+    q.set('v', String(p.a));
+    q.set('b', String(p.b));
+  }
   if (p?.kind === 'story') q.set('p', String(p.at));
   if (p?.kind === 'village') q.set('v', String(p.id));
   if (p?.kind === 'tale') {

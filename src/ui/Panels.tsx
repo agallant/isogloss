@@ -18,6 +18,7 @@ import type { Setting } from '../core/places.ts';
 import { hash } from '../core/rng.ts';
 import { Trace } from './Trace.tsx';
 import { GrammarPanel, VillageGrammar } from './Grammar.tsx';
+import { ComparePanel, MissingPanel, firstPair, partnerOf } from './Workbench.tsx';
 import { StoryPanel, WelcomePanel } from './Story.tsx';
 import { Sentence, TalePanel, taleTitle } from './Tale.tsx';
 import { VillageWriting, WordWriting, WritingPanel } from './Writing.tsx';
@@ -204,6 +205,9 @@ export function VillagePanel({ id }: { id: number }) {
             </li>
           ))}
         </ul>
+        <button type="button" class="btn" onClick={() => open({ kind: 'compare', a: id, b: partnerOf(id) })}>
+          Compare it with another language
+        </button>
       </Section>
 
       <Section title="Sounds">
@@ -529,6 +533,19 @@ export function LanguagesPanel() {
           ))}
         </ul>
       </Section>
+      <Section title="How do we know they are related?">
+        <p>Put two villages side by side, and see which sounds answer each other.</p>
+        <button
+          type="button"
+          class="btn"
+          onClick={() => {
+            const [a, b] = firstPair();
+            open({ kind: 'compare', a, b });
+          }}
+        >
+          Compare two villages
+        </button>
+      </Section>
       <Section title="Family tree">
         <p class="fine">
           Branches join further left the less alike they are. Trees that never join come from peoples
@@ -622,6 +639,10 @@ export function panelTitle(p: Panel): string {
       return 'The story so far';
     case 'welcome':
       return 'An island of languages';
+    case 'compare':
+      return 'Side by side';
+    case 'missing':
+      return 'The missing years';
     case 'puzzles':
       return 'Puzzles';
     case 'puzzle':
@@ -661,6 +682,10 @@ export function PanelBody({ panel: p }: { panel: Panel }) {
       return <StoryPanel at={p.at} />;
     case 'welcome':
       return <WelcomePanel />;
+    case 'compare':
+      return <ComparePanel a={p.a} b={p.b} />;
+    case 'missing':
+      return <MissingPanel n={p.n} />;
     case 'puzzles':
       return <PuzzlesPanel />;
     case 'puzzle':

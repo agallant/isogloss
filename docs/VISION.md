@@ -49,3 +49,4 @@ could do was multiple choice.
 | --- | --- | --- |
 | 17 | Grammar grows out of words, as it does in real languages: small words wear down, stick to their neighbours as endings, wear away and are replaced, and neighbours copy the idea. No word of an existing world changes for it | tests |
 | 18 | One tale can be heard in every village in any year, and each line followed through all 3,000 | tests and browser check |
+| 19 | Someone who has never been here is told what they are looking at, and can follow the story of their island in about ten steps, every one of them something that really happened there | tests and browser check |

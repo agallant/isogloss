@@ -46,7 +46,7 @@ export const walkSceneNow = computed(() => {
   const at = lineOf(walkId(p.slot, p.way));
   const stops = stopsOf(w, p.slot, p.way).map((s) => s.id);
   const points = stops.map((id): Point => [w.places.villages[id]!.x, w.places.villages[id]!.y]);
-  return { route: points, marked: stops, selected: stops[at] ?? null };
+  return { route: points, marked: stops, selected: stops[at] === undefined ? [] : [stops[at]] };
 });
 export const walkScene = () => walkSceneNow.value;
 

@@ -18,6 +18,7 @@ import type { Setting } from '../core/places.ts';
 import { hash } from '../core/rng.ts';
 import { Trace } from './Trace.tsx';
 import { GrammarPanel, VillageGrammar } from './Grammar.tsx';
+import { StoryPanel, WelcomePanel } from './Story.tsx';
 import { Sentence, TalePanel, taleTitle } from './Tale.tsx';
 import { VillageWriting, WordWriting, WritingPanel } from './Writing.tsx';
 import { PUZZLE_NAME, PuzzlePanel, PuzzlesPanel, puzzleKey } from './Puzzles.tsx';
@@ -617,6 +618,10 @@ export function panelTitle(p: Panel): string {
       return taleTitle(p.line);
     case 'grammar':
       return 'How grammar grows';
+    case 'story':
+      return 'The story so far';
+    case 'welcome':
+      return 'An island of languages';
     case 'puzzles':
       return 'Puzzles';
     case 'puzzle':
@@ -652,6 +657,10 @@ export function PanelBody({ panel: p }: { panel: Panel }) {
       return <TalePanel place={p.place} line={p.line} />;
     case 'grammar':
       return <GrammarPanel piece={p.piece} place={p.place} />;
+    case 'story':
+      return <StoryPanel at={p.at} />;
+    case 'welcome':
+      return <WelcomePanel />;
     case 'puzzles':
       return <PuzzlesPanel />;
     case 'puzzle':

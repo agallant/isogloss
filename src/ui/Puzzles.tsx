@@ -138,11 +138,11 @@ export function puzzleScene(): Partial<Scene> {
   if (puzzle.kind === 'stranger') {
     const left = new Set(suspects(w, puzzle.village, g.asked));
     const faded = new Set(w.chronicles.flatMap((_, v) => (left.has(v) ? [] : [v])));
-    if (g.stars !== null) return { time: STEPS, faded, marked: puzzle.right, selected: puzzle.village };
-    return { time: STEPS, faded, selected: g.pointed };
+    if (g.stars !== null) return { time: STEPS, faded, marked: puzzle.right, selected: [puzzle.village] };
+    return { time: STEPS, faded, selected: g.pointed === null ? [] : [g.pointed] };
   }
   if (puzzle.kind === 'ancestor') return { marked: puzzle.daughters.map((d) => d.place) };
-  return { selected: puzzle.place };
+  return { selected: [puzzle.place] };
 }
 
 // ── Pieces ───────────────────────────────────────────────────────────────────────────────────

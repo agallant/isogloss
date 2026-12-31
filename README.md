@@ -16,6 +16,8 @@ Open it: **<https://agallant.github.io/isogloss/>**
   change and languages split. Tap a village to read and hear how people talk there.
 - **Follow a word** back to its oldest form, through every change, loan and new meaning, and see
   on the map where people say it differently.
+- **Hear one small tale** as every village tells it in any century, and follow a line of it for
+  3,000 years while words wear down into grammar.
 - **Walk across the island** and hear one word change from village to village.
 - **Read what they wrote.** Villages invent writing, borrow it, wear the letters down and keep
   spelling words the way their ancestors said them.
@@ -56,6 +58,7 @@ npm run preview    # serves dist/, to try installing and offline use
 | `src/core/` | The world itself: pure TypeScript with no DOM, replayed exactly from a seed |
 | `src/core/laws.ts` | The sound laws, each with an example and where it happened in real languages |
 | `src/core/history.ts` | The simulation: settlement, contact, sound change, loans, new words |
+| `src/core/grammar.ts` | How words wear down into grammar, worked out from the finished history |
 | `src/core/voice.ts` | The speech synthesiser, which builds every sound from formants |
 | `src/ui/` | The chart (canvas) and the controls (Preact) |
 | `pwa/` | A small Vite plugin that writes the manifest and the service worker |

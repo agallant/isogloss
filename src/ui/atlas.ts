@@ -1,3 +1,4 @@
+import { type Grammar, type Piece, Stage, grammarAt } from '../core/grammar.ts';
 import type { Language, Palette } from '../core/analysis.ts';
 import { wordLikeness } from '../core/analysis.ts';
 import { type Literacy, LEGIBLE, pageAt, pathOf, shapeDistance } from '../core/writing.ts';
@@ -17,6 +18,7 @@ export type Lens =
   | { kind: 'wave'; wave: Wave }
   | { kind: 'writing'; literacy: Literacy; script: number; letter: number }
   | { kind: 'changed'; by: readonly number[] }
+  | { kind: 'grammar'; grammar: Grammar; piece: Piece }
   | { kind: 'plain' };
 
 export interface Scene {
@@ -242,7 +244,9 @@ export class Atlas {
             ? lens.languages.map((l) => l.villages.join('.')).join('|')
             : lens.kind === 'writing'
               ? `${lens.script}.${lens.letter}`
-              : 0;
+              : lens.kind === 'grammar'
+                ? lens.piece
+                : 0;
     const key = `${lens.kind}/${id}/${lens.kind === 'speech' ? '' : step}/${scene.dark}`;
     if (this.cache?.key !== key) this.cache = { key, tint: this.makeTint(scene, step) };
     return this.cache.tint;
@@ -293,6 +297,22 @@ export class Atlas {
           { path: kinds, strong: true },
         ],
       };
+    }
+
+    if (lens.kind === 'grammar') {
+      const marks = chronicles.map((c, v) => (c.founded <= step ? grammarAt(lens.grammar, v, step)[lens.piece] : null));
+      // A colour for each word it is made from, darker the further it has come.
+      const made = [...new Set(lens.grammar.pages.flatMap((p) => p.flatMap((x) => x.marks[lens.piece]?.meant ?? [])))];
+      const off = dark ? oklch(0.32, 0.012, 1.5) : oklch(0.9, 0.018, 1.5);
+      const fills = marks.map((m, v) => {
+        if (chronicles[v]!.founded > step) return null;
+        return m ? shade(kindColour(made.indexOf(m.meant), dark), (Stage.Ending - m.stage) * 0.27, dark) : off;
+      });
+      const differ = (a: number, b: number, by: 'meant' | 'stage') =>
+        fills[a] !== null && fills[b] !== null && marks[a]?.[by] !== marks[b]?.[by];
+      const stages = between((a, b) => !differ(a, b, 'meant') && differ(a, b, 'stage'));
+      const words = between((a, b) => differ(a, b, 'meant'));
+      return { fills, lines: [{ path: stages, strong: false }, { path: words, strong: true }] };
     }
 
     if (lens.kind === 'changed') {

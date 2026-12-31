@@ -9,6 +9,7 @@ import { PanelBody, panelTitle } from './Panels.tsx';
 import { atPresent, pointAt, puzzleLens, puzzleScene } from './Puzzles.tsx';
 import { compare, finishSketch, sketchScene } from './WhatIf.tsx';
 import { finishWalk, pen, walkScene } from './Walk.tsx';
+import { toldAt } from './Tale.tsx';
 import { Atlas, type Lens } from './atlas.ts';
 import { MapView } from './mapview.ts';
 import {
@@ -18,6 +19,7 @@ import {
   drawing,
   edits,
   go,
+  grammar,
   goBack,
   ipaFirst,
   languageOf,
@@ -54,6 +56,7 @@ function lensFor(p: Panel | null): Lens {
     const { script, letter } = chosen(literacy.value, p, step.value);
     return { kind: 'writing', literacy: literacy.value, script: script.id, letter };
   }
+  if (p?.kind === 'grammar' && grammar.value) return { kind: 'grammar', grammar: grammar.value, piece: p.piece ?? 'the' };
   if (p?.kind === 'whatif' && compare.value && changed.value) return { kind: 'changed', by: changed.value };
   const asked = puzzleLens();
   if (asked !== null) return { kind: 'word', slot: asked };
@@ -63,9 +66,11 @@ function lensFor(p: Panel | null): Lens {
 const selectedPlace = (p: Panel | null): number | null =>
   p?.kind === 'village'
     ? p.id
-    : p?.kind === 'word' || p?.kind === 'writing'
+    : p?.kind === 'word' || p?.kind === 'writing' || p?.kind === 'grammar'
       ? (p.place ?? null)
-      : null;
+      : p?.kind === 'tale' && world.value
+        ? toldAt(p)
+        : null;
 
 export function App() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -140,7 +145,9 @@ export function App() {
       if (hit === null || hit === undefined) return;
       const p = panel.peek();
       // While a word or a letter is on the map, tapping compares villages instead of leaving it.
-      if (p?.kind === 'word' || p?.kind === 'writing') replace({ ...p, place: hit });
+      if (p?.kind === 'word' || p?.kind === 'writing' || p?.kind === 'grammar' || p?.kind === 'tale') {
+        replace({ ...p, place: hit });
+      }
       else if (p?.kind === 'puzzle') pointAt(hit);
       else open({ kind: 'village', id: hit });
     };
@@ -169,8 +176,9 @@ export function App() {
         if (drawing.value) tall.value = false;
       }),
       effect(() => {
-        // What was being said belongs to what was on show, and to its year.
-        void [world.value, panel.value, step.value];
+        // What was being said belongs to what was on show, and to its year. Once grammar is known,
+        // sentences are said another way.
+        void [world.value, panel.value, step.value, grammar.value];
         hush();
       }),
       effect(() => {
@@ -181,7 +189,7 @@ export function App() {
       effect(() => {
         // Everything the picture depends on.
         void [world.value, time.value, languagesNow.value, ipaFirst.value, panel.value];
-        void [walkScene(), sketchScene(), edits.value, compare.value, changed.value, playing.value, puzzleScene(), puzzleLens(), drawing.value, literacy.value];
+        void [walkScene(), sketchScene(), edits.value, compare.value, changed.value, playing.value, puzzleScene(), puzzleLens(), drawing.value, literacy.value, grammar.value];
         map.background = chartTheme.value.sea;
         map.invalidate();
       }),
@@ -301,7 +309,15 @@ export function App() {
 
 function ScrollBody({ panel: p }: { panel: Panel }) {
   const box = useRef<HTMLDivElement>(null);
-  const id = p.kind === 'word' ? `word${p.slot}` : p.kind === 'walk' || p.kind === 'writing' ? p.kind : JSON.stringify(p);
+  // Looking at the same thing in another village keeps the place on the page.
+  const id =
+    p.kind === 'word'
+      ? `word${p.slot}`
+      : p.kind === 'tale'
+        ? `tale${p.line ?? ''}`
+        : p.kind === 'walk' || p.kind === 'writing' || p.kind === 'grammar'
+          ? p.kind
+          : JSON.stringify(p);
   useEffect(() => box.current?.scrollTo(0, 0), [id]);
   return (
     <div ref={box} class="panel-body" tabIndex={0} role="region" aria-label={panelTitle(p)}>
@@ -319,7 +335,9 @@ function mapLabel(p: Panel | null): string {
         ? `how far “${panelTitle(p)}” has spread`
         : p?.kind === 'writing'
           ? 'how people write'
-          : 'what people speak';
+          : p?.kind === 'grammar'
+            ? 'where a piece of grammar has grown'
+            : 'what people speak';
   return `Map of world ${seed.value} showing ${what}. Arrow keys pan, plus and minus zoom.`;
 }
 

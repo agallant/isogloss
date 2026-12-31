@@ -410,14 +410,14 @@ function StoneGame({ at, g, puzzle }: { at: At; g: Game; puzzle: Stone }) {
         </p>
       )}
       <div class="stone">
-        <Inscribed script={script} page={page} slot={puzzle.target} size={56} label={done ? written(puzzle.target) : `On the stone: ${signs.get(puzzle.target)!}`} />
+        <Inscribed script={script} page={page} spelling={page.spelled[puzzle.target]!} size={56} label={done ? written(puzzle.target) : `On the stone: ${signs.get(puzzle.target)!}`} />
       </div>
       <Section title="What you can already read">
         <ul class="rows known">
           {puzzle.known.map((slot) => (
             <li key={slot} class="with-hear">
               <span class="with-sign">
-                <Inscribed script={script} page={page} slot={slot} size={34} label={written(slot)} />
+                <Inscribed script={script} page={page} spelling={page.spelled[slot]!} size={34} label={written(slot)} />
                 <span>
                   <Spell word={heard(slot)} both />, {slot === SLOTS.length - 1 ? 'the village’s name' : `‘${SLOTS[slot]!.gloss}’`}
                 </span>
@@ -435,7 +435,7 @@ function StoneGame({ at, g, puzzle }: { at: At; g: Game; puzzle: Stone }) {
                 No. ‘{SLOTS[puzzle.options[last]!]!.gloss}’, <Spell word={heard(puzzle.options[last]!)} />, would be written
                 like this:
               </p>
-              <Inscribed script={script} page={page} slot={puzzle.options[last]!} size={34} label={written(puzzle.options[last]!)} />
+              <Inscribed script={script} page={page} spelling={page.spelled[puzzle.options[last]!]!} size={34} label={written(puzzle.options[last]!)} />
             </div>
           )}
           <Choices

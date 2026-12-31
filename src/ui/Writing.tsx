@@ -10,14 +10,17 @@ import {
   type Page,
   type Script,
   type ScriptKind,
+  type Spelling,
   glyphHistory,
   inscribe,
   letterName,
   oddSpellings,
   pageAt,
   pathOf,
+  spell,
   transliterate,
 } from '../core/writing.ts';
+import type { Said } from '../core/phrases.ts';
 import { segIpa } from '../core/phon.ts';
 import { snapshotAt } from '../core/history.ts';
 import { Hear, LinkButton, Section, Spell } from './Word.tsx';
@@ -58,13 +61,12 @@ function Sign({ glyph, medium, size = 34 }: { glyph: Glyph; medium: Medium; size
 export function Inscribed(p: {
   script: Script;
   page: Page;
-  slot: number;
+  spelling: Spelling;
   size?: number;
   /** What to read out in place of the usual reading. */
   label?: string;
 }) {
-  const { script, page, slot, size = 24 } = p;
-  const spelling = page.spelled[slot]!;
+  const { script, page, spelling, size = 24 } = p;
   const { paths, width, height } = inscribe(script, page, spelling.letters);
   const k = (script.direction === 'down' ? size * 0.85 : size) / 122;
   return (
@@ -84,15 +86,17 @@ export function Inscribed(p: {
 }
 
 /** A line of writing as the village would put it, if it can write. */
-export function Written({ place, slots }: { place: number; slots: number[] }) {
-  const page = writingAt(place);
+export function WrittenLine({ place, said, at }: { place: number; said: Said[]; at: number }) {
+  const page = literacy.value && pageAt(literacy.value, place, at);
   if (!page) return null;
   const script = literacy.value!.scripts[page.script]!;
   return (
     <div class={`inscription ${script.direction}`}>
-      {slots.map((slot, i) => (
-        <Inscribed key={i} script={script} page={page} slot={slot} />
-      ))}
+      {said.map(({ slot, word }, i) => {
+        // Words with grammar stuck to them have no spelling of long standing; they are written as heard.
+        const spelling = slot === null ? { letters: spell(script, word), step: at, heard: word } : page.spelled[slot]!;
+        return <Inscribed key={i} script={script} page={page} spelling={spelling} />;
+      })}
     </div>
   );
 }
@@ -105,7 +109,7 @@ export function WordWriting({ place, slot }: { place: number; slot: number }) {
   const now = snapshotAt(world.value!.chronicles[place]!, step.value)!.forms[slot]!.word;
   return (
     <div class="written">
-      <Inscribed script={script} page={page} slot={slot} size={34} />
+      <Inscribed script={script} page={page} spelling={s} size={34} />
       <p>
         Written <b>{transliterate(script, s)}</b> since {s.step * STEP_YEARS}
         {s.heard.key !== now.key && (
@@ -152,7 +156,7 @@ export function VillageWriting({ id }: { id: number }) {
                 <button type="button" onClick={() => open({ kind: 'word', slot, place: id })}>
                   <span class="gloss-en">{SLOTS[slot]!.gloss}</span>
                   <span class="spelled">
-                    <Inscribed script={script} page={page} slot={slot} />
+                    <Inscribed script={script} page={page} spelling={page.spelled[slot]!} />
                     <span>
                       <b>{transliterate(script, page.spelled[slot]!)}</b>, said <Spell word={forms[slot]!.word} />
                     </span>

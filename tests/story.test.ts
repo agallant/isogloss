@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { decodeEdits, withEdits } from '../src/core/edits.ts';
-import { growGrammar } from '../src/core/grammar.ts';
-import { STEPS, type World, formAt, planWorld, simulate, snapshotAt } from '../src/core/history.ts';
+import { growGrammar, grammarAt } from '../src/core/grammar.ts';
+import { STEPS, STEP_YEARS, type World, formAt, planWorld, simulate, snapshotAt } from '../src/core/history.ts';
 import { SLOTS } from '../src/core/concepts.ts';
 import { type Part, tellStory } from '../src/core/story.ts';
 import { growWriting } from '../src/core/writing.ts';
 
 const tell = (seed: number, edits = '') => {
   const w = simulate(withEdits(planWorld(seed), decodeEdits(edits)));
-  const l = growWriting(w);
-  return { w, l, parts: tellStory(w, growGrammar(w), l) };
+  const [g, l] = [growGrammar(w), growWriting(w)];
+  return { w, g, l, parts: tellStory(w, g, l) };
 };
 
 function check(w: World, parts: Part[]) {
@@ -33,13 +33,20 @@ function check(w: World, parts: Part[]) {
 describe('the story', () => {
   it('finds something to tell in every world, and only what happened there', () => {
     for (const seed of [77, 900, 9]) {
-      const { w, l, parts } = tell(seed);
+      const { w, g, l, parts } = tell(seed);
       check(w, parts);
       expect(parts.length).toBeGreaterThanOrEqual(8);
       for (const p of parts) {
         const { view } = p;
         if (view.kind === 'wave') expect(w.waves.some((x) => x.id === view.id && x.law)).toBe(true);
         if (view.kind === 'writing') expect(l.scripts[view.script]!.letters[view.letter]).toBeDefined();
+        if (view.kind === 'grammar') {
+          // The village said to have begun it had it then, made from the word it is said to be.
+          const [when, who, , what] = p.text[0]!;
+          if (typeof when !== 'string' || typeof who !== 'object' || !('village' in who)) throw new Error('no beginning');
+          const mark = grammarAt(g, who.village, Number(/\d+/.exec(when)![0]) / STEP_YEARS)[view.piece];
+          expect(what).toEqual({ word: mark?.word, place: who.village });
+        }
         if (p.id === 'cousins' && view.kind === 'word') {
           const [a, b] = p.places.map((v) => formAt(w, v, view.slot, STEPS)!);
           expect(a!.ety).toBe(b!.ety);

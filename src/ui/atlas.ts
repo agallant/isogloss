@@ -511,7 +511,9 @@ export class Atlas {
         [v.x, v.y - (size * 0.55 + 7) * px],
         [v.x, v.y + (size * 0.55 + 7) * px],
       ];
-      const spot = spots.find(([x, y]) => selected.includes(v.id) || free(x - w / 2, y - h / 2, w, h));
+      // What is pointed out always gets its name, clear of the others if there is room.
+      const spot =
+        spots.find(([x, y]) => free(x - w / 2, y - h / 2, w, h)) ?? (selected.includes(v.id) ? spots[0] : undefined);
       if (!spot) continue;
       boxes.push([spot[0] - w / 2, spot[1] - h / 2, w, h]);
       write(text, spot[0], spot[1], size, font, theme.ink);

@@ -315,9 +315,9 @@ function grammar(w: World, g: Grammar): Part | null {
     text: [
       [
         `Around ${year(first.step)} people in `,
-        { village: speechBefore(w, v, first.step) },
+        { village: first.place },
         ` begin to use their word for ${gloss(first.meant)}, `,
-        { word: first.word, place: v },
+        { word: first.word, place: first.place },
         `, to say ${PIECE[piece]}.`,
       ],
       [

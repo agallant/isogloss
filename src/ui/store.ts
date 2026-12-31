@@ -187,11 +187,16 @@ function soon(run: () => void): void {
   port2.postMessage(0);
 }
 
+/** What to show once a world is ready. */
+interface Then {
+  step?: number;
+  panels?: Panel[];
+  /** No year was asked for: go to the one that the open part of the story is about. */
+  follow?: boolean;
+}
+
 /** Grows a world a few steps per frame, so the screen stays alive while it happens. */
-export function growWorld(
-  next: number,
-  then: { step?: number; panels?: Panel[]; edits?: readonly Edit[] } = {},
-): void {
+export function growWorld(next: number, then: Then & { edits?: readonly Edit[] } = {}): void {
   const run = ++running;
   const changes = then.edits ?? [];
   // An island already grown untouched needn’t be grown again to compare with.
@@ -233,6 +238,8 @@ export function growWorld(
               literacy.value = l;
               behindTheScenes(run, tellStorySteps(r.value, g, l), (parts) => {
                 story.value = parts;
+                // Someone who has moved on through the years by now is left where they are.
+                if (then.follow && !playing.value && time.value === STEPS) followStory();
                 if (changes.length > 0 && !known) {
                   behindTheScenes(run, simulateSteps(planWorld(next)), (w) => (untouched.value = w));
                 }
@@ -249,7 +256,7 @@ export function growWorld(
 }
 
 /** Opens a finished world at a moment, or plays it from the start if none is asked for. */
-function show(w: World, then: { step?: number; panels?: Panel[] }): void {
+function show(w: World, then: Then): void {
   playing.value = false;
   panels.value = valid(then.panels ?? [], w);
   if (then.step !== undefined) time.value = then.step;
@@ -258,6 +265,17 @@ function show(w: World, then: { step?: number; panels?: Panel[] }): void {
     time.value = 0;
     play();
   }
+  if (then.follow) followStory();
+}
+
+/** Goes to the moment the open part of the story is about, if that is known yet. */
+function followStory(): void {
+  const p = panel.value;
+  if (p?.kind !== 'story') return;
+  const parts = story.value;
+  // The first part is always the landing.
+  if (p.at === 0) time.value = 0;
+  else if (parts) time.value = parts[Math.min(p.at, parts.length - 1)]!.step;
 }
 
 /** Finishes a long piece of work a little at a time, while the world is already on show. */
@@ -378,6 +396,7 @@ export function openLink(hash: string, welcome = false): void {
   const changes = decodeEdits(q.get('e') ?? '');
   const then = {
     step: at ?? (list.length ? STEPS : undefined),
+    follow: at === undefined,
     // Someone new gets a word of welcome while the years go by.
     panels: list.length === 0 && welcome ? [{ kind: 'welcome' } as const] : list,
   };

@@ -177,8 +177,9 @@ export function App() {
         if (drawing.value) tall.value = false;
       }),
       effect(() => {
-        // What was being said belongs to what was on show, and to its year.
-        void [world.value, panel.value, step.value];
+        // What was being said belongs to what was on show, and to its year. Once grammar is known,
+        // sentences are said another way.
+        void [world.value, panel.value, step.value, grammar.value];
         hush();
       }),
       effect(() => {
@@ -310,13 +311,14 @@ export function App() {
 function ScrollBody({ panel: p }: { panel: Panel }) {
   const box = useRef<HTMLDivElement>(null);
   // Looking at the same thing in another village keeps the place on the page.
-  const id = JSON.stringify(
-    p.kind === 'word' || p.kind === 'writing' || p.kind === 'grammar' || p.kind === 'tale'
-      ? { ...p, place: 0, ...(p.kind === 'writing' && { letter: 0, script: 0 }), ...(p.kind === 'grammar' && { piece: 0 }) }
-      : p.kind === 'walk'
-        ? p.kind
-        : p,
-  );
+  const id =
+    p.kind === 'word'
+      ? `word${p.slot}`
+      : p.kind === 'tale'
+        ? `tale${p.line ?? ''}`
+        : p.kind === 'walk' || p.kind === 'writing' || p.kind === 'grammar'
+          ? p.kind
+          : JSON.stringify(p);
   useEffect(() => box.current?.scrollTo(0, 0), [id]);
   return (
     <div ref={box} class="panel-body" tabIndex={0} role="region" aria-label={panelTitle(p)}>

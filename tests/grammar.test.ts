@@ -71,6 +71,24 @@ describe('grammar', () => {
     }
   });
 
+  it('follows languages given up one after another in the same 25 years', () => {
+    // In 294 a village's new language is itself given up later in the step; in 135, earlier in it.
+    for (const [seed, place, step, from] of [
+      [294, 3, 110, 58],
+      [135, 78, 82, 92],
+    ] as const) {
+      const w = simulate(planWorld(seed));
+      const g = growGrammar(w);
+      expect(speechBefore(w, place, step - 1, step)).toBe(from);
+      const { forms } = snapshotAt(w.chronicles[place]!, step)!;
+      forms.forEach((form, slot) => {
+        const made = lineage(form).filter((f) => f.how !== How.Law).pop()!.step;
+        const old = snapshotAt(w.chronicles[speechBefore(w, place, made, step)]!, made)!.forms[slot]!;
+        expect(carry(w, g, place, old.word, made, step).key, `${seed} ${SLOTS[slot]!.gloss}`).toBe(form.word.key);
+      });
+    }
+  });
+
   it('gives one ending many shapes, as sounds change around it', () => {
     let varied = 0;
     for (const { w, g } of worlds) {
@@ -148,7 +166,10 @@ describe('the tale', () => {
     w.chronicles.forEach((_, v) => {
       const p = makePhrase(v);
       const bare = say(w, null, v, STEPS, p);
-      expect(bare.every((x) => x.slot !== null)).toBe(true);
+      const all = [p.subject, p.verb, p.object, p.adjective, p.place, p.placeAdjective];
+      const small = [...(p.not ? ['not'] : []), ...(p.place === undefined ? [] : ['in'])].map(slotOf);
+      const wanted = [...all.filter((s) => s !== undefined), ...small];
+      expect(bare.map((x) => x.slot!).sort((a, b) => a - b)).toEqual(wanted.sort((a, b) => a - b));
       expect(say(w, g, v, STEPS, p).length).toBeGreaterThan(1);
       expect(p.english).toMatch(/^The .*\.$/);
     });

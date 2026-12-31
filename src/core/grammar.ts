@@ -295,23 +295,33 @@ export function grammarAt(g: Grammar, place: number, step: number): GrammarPage[
 }
 
 /**
- * The village where the speech of a place was spoken at the end of an earlier step: its own, its
- * founders' before it was founded, or that of the people whose language it took up since.
+ * Follows the speech of a place back in time to the village where it was spoken: its own, its
+ * founders' before it was founded, or that of the people whose language it took up. Changes of
+ * language count back to and including step `first`. Several can fall in one step, each taking up
+ * what the other village spoke at that moment, so once one has been followed only those before it
+ * count.
  */
-export function speechBefore(world: World, place: number, step: number, now = STEPS): number {
+function followBack(world: World, place: number, step: number, first: number, now: number): number {
+  const { takeovers, chronicles } = world;
   let at = place;
-  for (let until = now; ; ) {
-    const c = world.chronicles[at]!;
-    const taken = world.takeovers.filter((t) => t.place === at && t.step <= until && t.step > step).pop();
-    if (taken && taken.step > c.founded) {
-      at = taken.from;
-      until = taken.step;
-    } else if (step < c.founded && c.parent >= 0) {
-      until = c.founded - 1;
+  let until = now;
+  for (let i = takeovers.length - 1; i >= 0; i--) {
+    const t = takeovers[i]!;
+    if (t.step < first) break;
+    // Before a village was founded, what counts is what happened to its founders.
+    for (let c = chronicles[at]!; t.step < c.founded && c.parent >= 0; c = chronicles[at]!) {
+      until = Math.min(until, c.founded - 1);
       at = c.parent;
-    } else return at;
+    }
+    if (t.place === at && t.step <= until) at = t.from;
   }
+  for (let c = chronicles[at]!; step < c.founded && c.parent >= 0; c = chronicles[at]!) at = c.parent;
+  return at;
 }
+
+/** The village where what a place speaks at step `now` was spoken at the end of an earlier step. */
+export const speechBefore = (world: World, place: number, step: number, now = STEPS): number =>
+  followBack(world, place, step, step + 1, now);
 
 /** A word with the pieces of grammar that have stuck to it, and which they are, from front to back. */
 export interface Dressed {
@@ -371,10 +381,8 @@ export function carry(
 ): Word {
   let out = word;
   for (let s = from + 1; s <= to; s++) {
-    let at = speechBefore(world, place, s, to);
     // Languages are given up at the end of a step, after the changes the other village had in it.
-    const taken = world.takeovers.find((t) => t.place === at && t.step === s);
-    if (taken) at = taken.from;
+    const at = followBack(world, place, s, s, to);
     for (const wave of g.arrivals[at]!.get(s) ?? []) out = wave.law!.run(out);
     out = also(out, s);
   }

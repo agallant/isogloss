@@ -144,7 +144,8 @@ function news(before: Said[] | undefined, now: Said[]): string {
   const out: string[] = [];
   if (begun.length) out.push(`There is a new word for ${listed(begun.map((p) => CALLED[p]))}.`);
   if (stuck.length) out.push(`${listed(stuck.map((p) => CALLED[p]))} ${stuck.length > 1 ? 'have' : 'has'} become part of the word beside it.`);
-  const order = (x: Said[]) => x.flatMap((s) => (s.piece ? [] : [s.gloss.split('-').find((b) => !(PIECES as readonly string[]).includes(b)) ?? s.gloss]));
+  // Small words come and go without the others moving.
+  const order = (x: Said[]) => x.flatMap((s) => s.gloss.split('-').filter((b) => !s.piece && !(PIECES as readonly string[]).includes(b)));
   if (order(before).join() !== order(now).join()) out.push('The words stand in a new order.');
   const same = before.map((x) => x.word.key).join() === now.map((x) => x.word.key).join();
   const text = out.length ? out.join(' ') : same ? 'Nothing has changed.' : 'Only the sounds, or the words themselves, have changed.';

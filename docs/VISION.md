@@ -38,3 +38,14 @@ out backwards the way historical linguists do.
 | 14 | Worlds, notes and progress survive on the device and can be exported and imported | tests |
 | 15 | Works offline, installable, 360 px phone to 13" tablet, light and dark, keyboard and screen reader usable; Lighthouse accessibility 95 or more | browser check and CI |
 | 16 | A new world is ready in under five seconds on a mid-range phone | measured |
+
+### And then
+
+Those goals made a world that evolves. Looking at it again, three things were still missing: grammar
+stood still, nothing told a newcomer what they were looking at, and the only linguistics anyone
+could do was multiple choice.
+
+| # | Criterion | How it's checked |
+| --- | --- | --- |
+| 17 | Grammar grows out of words, as it does in real languages: small words wear down, stick to their neighbours as endings, wear away and are replaced, and neighbours copy the idea. No word of an existing world changes for it | tests |
+| 18 | One tale can be heard in every village in any year, and each line followed through all 3,000 | tests and browser check |

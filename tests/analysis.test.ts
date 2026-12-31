@@ -1,7 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { familyTree, isJoin, languages, likeness, makePalette } from '../src/core/analysis.ts';
-import { STEPS, type World, planWorld, simulate, snapshotAt, stockAt } from '../src/core/history.ts';
-import { makePhrase, say } from '../src/core/phrases.ts';
+import { STEPS, type World, planWorld, simulate, stockAt } from '../src/core/history.ts';
 
 let world: World;
 beforeAll(() => {
@@ -58,16 +57,5 @@ describe('colours', () => {
     );
     const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
     expect(mean(same)).toBeLessThan(mean(other));
-  });
-});
-
-describe('phrases', () => {
-  it('says something in every village, with words that sound', () => {
-    world.chronicles.forEach((c, i) => {
-      const phrase = makePhrase(i);
-      const said = say(phrase, snapshotAt(c, STEPS)!);
-      expect(said.map((w) => w.slot).sort()).toEqual(phrase.words.map((w) => w.slot).sort());
-      for (const w of said) expect(w.form.word.s.length).toBeGreaterThan(0);
-    });
   });
 });

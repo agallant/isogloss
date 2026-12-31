@@ -17,7 +17,9 @@ import { makePhrase, say } from '../core/phrases.ts';
 import type { Setting } from '../core/places.ts';
 import { hash } from '../core/rng.ts';
 import { Trace } from './Trace.tsx';
-import { VillageWriting, WordWriting, Written, WritingPanel } from './Writing.tsx';
+import { GrammarPanel, VillageGrammar } from './Grammar.tsx';
+import { Sentence, TalePanel, taleTitle } from './Tale.tsx';
+import { VillageWriting, WordWriting, WritingPanel } from './Writing.tsx';
 import { PUZZLE_NAME, PuzzlePanel, PuzzlesPanel, puzzleKey } from './Puzzles.tsx';
 import { LawsPanel } from './Laws.tsx';
 import { WorldPanel } from './World.tsx';
@@ -28,6 +30,7 @@ import { rankKinds } from './atlas.ts';
 import { kindColour, speechColour } from './colour.ts';
 import {
   type Panel,
+  grammar,
   languageOf,
   languagesNow,
   likenessNow,
@@ -137,30 +140,24 @@ export function VillagePanel({ id }: { id: number }) {
       <Section title="Overheard">
         {[0, 1].map((k) => {
           const p = makePhrase(hash(seed.value, id, talkCount.value, k));
-          const said = say(p, now);
           return (
-            <div class="phrase" key={k}>
-              <div class="gloss">
-                {said.map(({ form, slot }, i) => (
-                  <span key={i}>
-                    <Spell word={form.word} />
-                    <small>{SLOTS[slot]!.gloss.replace(/ \(.*/, '')}</small>
-                  </span>
-                ))}
-                <Hear
-                  id={`phrase${id}/${talkCount.value}/${k}`}
-                  lines={[{ words: said.map((x) => x.form.word), place: id }]}
-                  what={`“${p.english}”`}
-                />
-              </div>
-              <Written place={id} slots={said.map((x) => x.slot)} />
-              <p>{p.english}</p>
-            </div>
+            <Sentence
+              key={k}
+              said={say(w, grammar.value, id, step.value, p)}
+              place={id}
+              id={`phrase${id}/${talkCount.value}/${k}`}
+              english={p.english}
+            />
           );
         })}
-        <button type="button" class="btn" onClick={() => talkCount.value++}>
-          Listen in again
-        </button>
+        <div class="chips">
+          <button type="button" class="btn" onClick={() => talkCount.value++}>
+            Listen in again
+          </button>
+          <button type="button" class="btn" onClick={() => open({ kind: 'tale', place: id })}>
+            Hear them tell a tale
+          </button>
+        </div>
       </Section>
 
       <Section title="Words">
@@ -170,6 +167,7 @@ export function VillagePanel({ id }: { id: number }) {
         </button>
       </Section>
 
+      <VillageGrammar id={id} />
       <VillageWriting id={id} />
 
       {odd.length > 0 && (
@@ -336,6 +334,9 @@ export function WordsPanel() {
   return (
     <>
       <p>Choose a word to see it on the map, wherever people say it differently.</p>
+      <button type="button" class="btn" onClick={() => open({ kind: 'tale' })}>
+        Hear a whole tale instead
+      </button>
       <label class="field">
         <span>Find a word</span>
         <input
@@ -461,9 +462,14 @@ export function WavesPanel() {
           Widest first
         </button>
       </div>
-      <button type="button" class="btn" onClick={() => open({ kind: 'laws' })}>
-        Every kind of change there is
-      </button>
+      <div class="chips">
+        <button type="button" class="btn" onClick={() => open({ kind: 'grammar' })}>
+          How grammar grows
+        </button>
+        <button type="button" class="btn" onClick={() => open({ kind: 'laws' })}>
+          Every kind of sound change
+        </button>
+      </div>
       {list.length === 0 && <p>Nothing has changed yet. Let some years go by.</p>}
       <ul class="rows">
         {list.map(({ wave, reach }) => (
@@ -607,6 +613,10 @@ export function panelTitle(p: Panel): string {
       return 'Languages';
     case 'writing':
       return 'Writing';
+    case 'tale':
+      return taleTitle(p.line);
+    case 'grammar':
+      return 'How grammar grows';
     case 'puzzles':
       return 'Puzzles';
     case 'puzzle':
@@ -638,6 +648,10 @@ export function PanelBody({ panel: p }: { panel: Panel }) {
       return <LanguagesPanel />;
     case 'writing':
       return <WritingPanel script={p.script} letter={p.letter} place={p.place} />;
+    case 'tale':
+      return <TalePanel place={p.place} line={p.line} />;
+    case 'grammar':
+      return <GrammarPanel piece={p.piece} place={p.place} />;
     case 'puzzles':
       return <PuzzlesPanel />;
     case 'puzzle':

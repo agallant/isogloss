@@ -13,7 +13,9 @@ import {
 } from '../core/analysis.ts';
 import { type Edit, MAX_SEED, decodeEdits, divergence, encodeEdits, withEdits, worldId } from '../core/edits.ts';
 import { NAME_SLOT } from '../core/concepts.ts';
+import { type Grammar, type Piece, growGrammarSteps } from '../core/grammar.ts';
 import { type Literacy, type Page, growWritingSteps, pageAt } from '../core/writing.ts';
+import { TALE } from '../core/phrases.ts';
 import type { PuzzleKind } from '../core/puzzles.ts';
 import {
   STEPS,
@@ -35,6 +37,8 @@ export type Panel =
   | { kind: 'waves' }
   | { kind: 'languages' }
   | { kind: 'writing'; script?: number; letter?: number; place?: number }
+  | { kind: 'tale'; place?: number; line?: number }
+  | { kind: 'grammar'; piece?: Piece; place?: number }
   | { kind: 'puzzles' }
   | { kind: 'puzzle'; type: PuzzleKind; n: number; day?: string }
   | { kind: 'whatif' }
@@ -63,6 +67,8 @@ export const threshold = signal(0.7);
 export const edits = signal<readonly Edit[]>([]);
 /** The same island left alone, to compare with; null until it has been worked out. */
 export const untouched = signal<World | null>(null);
+/** How grammar has grown; null until it has been worked out. */
+export const grammar = signal<Grammar | null>(null);
 /** Who writes, and how; null until it has been worked out. */
 export const literacy = signal<Literacy | null>(null);
 export const palette = signal<Palette | null>(null);
@@ -189,6 +195,7 @@ export function growWorld(
   world.value = null;
   palette.value = null;
   literacy.value = null;
+  grammar.value = null;
   edits.value = changes;
   untouched.value = changes.length > 0 ? known : null;
   playing.value = false;
@@ -214,11 +221,14 @@ export function growWorld(
           world.value = r.value;
           progress.value = 1;
           show(r.value, then);
-          behindTheScenes(run, growWritingSteps(r.value), (l) => {
-            literacy.value = l;
-            if (changes.length > 0 && !known) {
-              behindTheScenes(run, simulateSteps(planWorld(next)), (w) => (untouched.value = w));
-            }
+          behindTheScenes(run, growGrammarSteps(r.value), (g) => {
+            grammar.value = g;
+            behindTheScenes(run, growWritingSteps(r.value), (l) => {
+              literacy.value = l;
+              if (changes.length > 0 && !known) {
+                behindTheScenes(run, simulateSteps(planWorld(next)), (w) => (untouched.value = w));
+              }
+            });
           });
           return;
         }
@@ -313,10 +323,10 @@ const valid = (list: Panel[], w: World) =>
   list.filter(
     (p) =>
       !(p.kind === 'village' && p.id >= w.chronicles.length) &&
-      !(p.kind === 'word' && (p.place ?? 0) >= w.chronicles.length),
+      !((p.kind === 'word' || p.kind === 'tale') && (p.place ?? 0) >= w.chronicles.length),
   );
 
-/** Reads a shared link: #w=seed&y=year&v=village or &s=word slot. */
+/** Reads a shared link: #w=seed&y=year&v=village, with &s=word slot or &t=line of the tale (0 for all of it). */
 export function openLink(hash: string): void {
   const q = new URLSearchParams(hash.replace(/^#/, ''));
   const int = (key: string, max: number): number | undefined => {
@@ -331,8 +341,11 @@ export function openLink(hash: string): void {
   const v = int('v', 999);
   const s = int('s', NAME_SLOT - 1);
   const at = y === undefined ? undefined : Math.floor(y / STEP_YEARS);
+  const t = int('t', TALE.length);
   const list: Panel[] =
-    s !== undefined
+    t !== undefined
+      ? [{ kind: 'tale', ...(v === undefined ? {} : { place: v }), ...(t > 0 ? { line: t - 1 } : {}) }]
+      : s !== undefined
       ? [v === undefined ? { kind: 'word', slot: s } : { kind: 'word', slot: s, place: v }]
       : v !== undefined
         ? [{ kind: 'village', id: v }]
@@ -353,6 +366,10 @@ export function linkFor(): string {
   if (edits.value.length > 0) q.set('e', encodeEdits(edits.value));
   q.set('y', String(step.value * STEP_YEARS));
   if (p?.kind === 'village') q.set('v', String(p.id));
+  if (p?.kind === 'tale') {
+    q.set('t', String((p.line ?? -1) + 1));
+    if (p.place !== undefined) q.set('v', String(p.place));
+  }
   if (p?.kind === 'word') {
     q.set('s', String(p.slot));
     if (p.place !== undefined) q.set('v', String(p.place));

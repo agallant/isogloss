@@ -239,7 +239,7 @@ export function growWorld(next: number, then: Then & { edits?: readonly Edit[] }
               behindTheScenes(run, tellStorySteps(r.value, g, l), (parts) => {
                 story.value = parts;
                 // Someone who has moved on through the years by now is left where they are.
-                if (then.follow && !playing.value && time.value === STEPS) followStory();
+                if (following && !playing.value && time.value === STEPS) followStory();
                 if (changes.length > 0 && !known) {
                   behindTheScenes(run, simulateSteps(planWorld(next)), (w) => (untouched.value = w));
                 }
@@ -255,6 +255,9 @@ export function growWorld(next: number, then: Then & { edits?: readonly Edit[] }
   );
 }
 
+/** Whether the last link opened is still to go to its part of the story; a newer one takes its place. */
+let following = false;
+
 /** Opens a finished world at a moment, or plays it from the start if none is asked for. */
 function show(w: World, then: Then): void {
   playing.value = false;
@@ -265,7 +268,8 @@ function show(w: World, then: Then): void {
     time.value = 0;
     play();
   }
-  if (then.follow) followStory();
+  following = then.follow ?? false;
+  if (following) followStory();
 }
 
 /** Goes to the moment the open part of the story is about, if that is known yet. */

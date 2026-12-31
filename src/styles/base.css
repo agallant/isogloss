@@ -166,6 +166,62 @@ em {
   background: var(--panel);
   color: var(--ink-2);
 }
+.table-box {
+  margin-top: 12px;
+  overflow-x: auto;
+}
+.years {
+  width: 100%;
+  border-collapse: collapse;
+}
+.years th,
+.years td {
+  padding: 5px 8px 5px 0;
+  border-top: 1px solid var(--rule);
+  font-weight: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.years thead th {
+  border: 0;
+  color: var(--ink-2);
+}
+.years .ok td {
+  background: var(--shoal);
+}
+/* In view while changes are tried further down. */
+.score {
+  position: sticky;
+  bottom: -24px;
+  z-index: 1;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+  background: var(--panel);
+}
+.mine {
+  margin: 0;
+  padding: 0;
+  list-style-position: inside;
+}
+.mine li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.mine li span {
+  flex: 1;
+}
+.above {
+  margin-top: 12px;
+}
+.answers summary .ipa {
+  font-size: 1.2rem;
+}
+.answers summary small {
+  margin-left: 8px;
+  color: var(--ink-2);
+}
 .btn {
   min-height: 44px;
   min-width: 44px;

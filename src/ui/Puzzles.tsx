@@ -564,6 +564,21 @@ export function PuzzlesPanel() {
               </button>
             </li>
           ))}
+          <li>
+            <button
+              type="button"
+              onClick={() => {
+                pause();
+                time.value = STEPS;
+                open({ kind: 'missing', n: 0 });
+              }}
+            >
+              <span>
+                The missing years
+                <small>Find the changes that turned a village’s old words into those of today.</small>
+              </span>
+            </button>
+          </li>
         </ul>
       </Section>
     </>

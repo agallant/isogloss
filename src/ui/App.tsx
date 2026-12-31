@@ -1,7 +1,6 @@
 import { effect, useSignal } from '@preact/signals';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { SLOTS } from '../core/concepts.ts';
-import { speechBefore } from '../core/grammar.ts';
 import { STEPS, STEP_YEARS } from '../core/history.ts';
 import { chosen } from '../core/writing.ts';
 import { longer } from '../core/edits.ts';
@@ -10,7 +9,7 @@ import { PanelBody, panelTitle } from './Panels.tsx';
 import { atPresent, pointAt, puzzleLens, puzzleScene } from './Puzzles.tsx';
 import { compare, finishSketch, sketchScene } from './WhatIf.tsx';
 import { finishWalk, pen, walkScene } from './Walk.tsx';
-import { teller } from './Tale.tsx';
+import { toldAt } from './Tale.tsx';
 import { Atlas, type Lens } from './atlas.ts';
 import { MapView } from './mapview.ts';
 import {
@@ -70,7 +69,7 @@ const selectedPlace = (p: Panel | null): number | null =>
     : p?.kind === 'word' || p?.kind === 'writing' || p?.kind === 'grammar'
       ? (p.place ?? null)
       : p?.kind === 'tale' && world.value
-        ? speechBefore(world.value, teller(p.place), step.value)
+        ? toldAt(p)
         : null;
 
 export function App() {

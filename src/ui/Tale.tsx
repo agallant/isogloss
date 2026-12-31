@@ -29,6 +29,18 @@ export function Sentence(p: { said: Said[]; place: number; at?: number; id: stri
 /** Which village tells the tale unless another is asked for: the one at the heart of the biggest language. */
 export const teller = (place?: number): number => place ?? languagesNow.value[0]?.centre ?? world.value!.origins[0]!;
 
+/**
+ * The village where it is told in the year shown. A village tells the tale in the language it had
+ * then, or before it was founded, in that of its founders; a line that is followed leads back from
+ * the language it has today.
+ */
+export function toldAt({ place, line }: { place?: number; line?: number }): number {
+  const w = world.value!;
+  const home = teller(place);
+  const now = line === undefined ? Math.max(step.value, w.chronicles[home]!.founded) : STEPS;
+  return speechBefore(w, home, step.value, now);
+}
+
 /** The years shown when one line is followed: every five centuries. */
 const EVERY = 20;
 
@@ -36,7 +48,7 @@ export function TalePanel({ place, line }: { place?: number; line?: number }) {
   const w = world.value!;
   const g = grammar.value;
   const home = teller(place);
-  const from = speechBefore(w, home, step.value);
+  const from = toldAt({ place, line });
   if (line !== undefined) return <OneLine home={home} line={line} />;
   const told = TALE.map((c) => say(w, g, from, step.value, c));
   const id = `tale${home}/${step.value}`;
@@ -48,7 +60,7 @@ export function TalePanel({ place, line }: { place?: number; line?: number }) {
         One small story, as they tell it in{' '}
         <LinkButton onClick={() => open({ kind: 'village', id: from })}>{nameOf(from)}</LinkButton> in{' '}
         {step.value * STEP_YEARS}.{' '}
-        {from !== home && <>The people who will found {nameOf(home, STEPS)}, or whose speech it will take up, live here now. </>}
+        {from !== home && <>The people whose children will found {nameOf(home, STEPS)} live here now. </>}
         Drag the years to hear it change, or tap another village.
       </p>
       <button

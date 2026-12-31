@@ -38,13 +38,13 @@ export interface Comparison {
 /** How often a pair of sounds must turn up before it can't be chance. */
 export const OFTEN = 3;
 
-/** Whether two words of one origin are shared because one was borrowed, not handed down from speech both once had. */
+/** Whether two words of one origin are shared because one was borrowed, from strangers or relatives, not handed down from speech both once had. */
 export function wasBorrowed(p: Form, q: Form): boolean {
   const [a, b] = [lineage(p), lineage(q)];
   // What happened before they parted, borrowing included, happened to both.
   let i = 0;
   while (i < a.length && a[i] === b[i]) i++;
-  return [...a.slice(i), ...b.slice(i)].some((x) => x.how === How.Loan);
+  return [...a.slice(i), ...b.slice(i)].some((x) => x.how === How.Loan || x.how === How.Spread);
 }
 
 export function compareSpeech(world: World, a: number, b: number, step: number): Comparison | null {
@@ -60,7 +60,8 @@ export function compareSpeech(world: World, a: number, b: number, step: number):
       continue;
     }
     out.shared.push(slot);
-    const line = align(p.word, q.word).pairs;
+    // Laid out the same way round whichever is asked for first, as there can be several ways that are as good.
+    const line = a <= b ? align(p.word, q.word).pairs : align(q.word, p.word).pairs.map(([t, s]) => [s, t] as const);
     line.forEach(([s, t], i) => {
       if (s === t) {
         out.same++;

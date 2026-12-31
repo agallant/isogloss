@@ -37,15 +37,20 @@ describe('side by side', () => {
     expect(wasBorrowed(form(How.Law, loan), form(How.Law, loan))).toBe(false);
     expect(wasBorrowed(loan, loan.prev!)).toBe(true);
     expect(wasBorrowed(form(How.Law, loan.prev), form(How.Law, loan))).toBe(true);
+    // Copying a neighbour who speaks much the same is borrowing too.
+    expect(wasBorrowed(form(How.Spread, loan), loan)).toBe(true);
     // A village compared with itself has borrowed nothing from itself.
     for (const w of worlds) expect(compareSpeech(w, 0, 0, STEPS)!.borrowed).toEqual([]);
   });
 
   it('is the same seen from the other side, and finds nothing between a village and itself', () => {
     const w = worlds[0]!;
-    const [p, q] = [compareSpeech(w, 3, 60, STEPS)!, compareSpeech(w, 60, 3, STEPS)!];
-    expect(q.shared).toEqual(p.shared);
-    expect(q.borrowed).toEqual(p.borrowed);
+    const found = (a: number, b: number, turned: boolean) => {
+      const c = compareSpeech(w, a, b, STEPS)!;
+      const regular = c.regular.map((r) => (turned ? { ...r, a: r.b, b: r.a } : r));
+      return { ...c, regular: regular.sort((x, y) => `${x.a}/${x.b}`.localeCompare(`${y.a}/${y.b}`)) };
+    };
+    for (const [a, b] of [[3, 60], [20, 21], [5, 40], [106, 111]] as const) expect(found(b, a, true)).toEqual(found(a, b, false));
     expect(compareSpeech(w, 3, 3, STEPS)!.regular).toEqual([]);
     const late = w.chronicles.findIndex((c) => c.founded > 0);
     expect(compareSpeech(w, 0, late, 0)).toBeNull();

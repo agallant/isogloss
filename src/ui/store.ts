@@ -16,6 +16,7 @@ import { NAME_SLOT } from '../core/concepts.ts';
 import { type Grammar, type Piece, growGrammarSteps } from '../core/grammar.ts';
 import { type Literacy, type Page, growWritingSteps, pageAt } from '../core/writing.ts';
 import { TALE } from '../core/phrases.ts';
+import { type Part, tellStorySteps } from '../core/story.ts';
 import type { PuzzleKind } from '../core/puzzles.ts';
 import {
   STEPS,
@@ -39,6 +40,8 @@ export type Panel =
   | { kind: 'writing'; script?: number; letter?: number; place?: number }
   | { kind: 'tale'; place?: number; line?: number }
   | { kind: 'grammar'; piece?: Piece; place?: number }
+  | { kind: 'story'; at: number }
+  | { kind: 'welcome' }
   | { kind: 'puzzles' }
   | { kind: 'puzzle'; type: PuzzleKind; n: number; day?: string }
   | { kind: 'whatif' }
@@ -71,6 +74,8 @@ export const untouched = signal<World | null>(null);
 export const grammar = signal<Grammar | null>(null);
 /** Who writes, and how; null until it has been worked out. */
 export const literacy = signal<Literacy | null>(null);
+/** What happened here, as a story; null until it has been worked out. */
+export const story = signal<Part[] | null>(null);
 export const palette = signal<Palette | null>(null);
 /** Show pronunciation (IPA) as the main spelling. */
 export const ipaFirst = signal(false);
@@ -196,6 +201,7 @@ export function growWorld(
   palette.value = null;
   literacy.value = null;
   grammar.value = null;
+  story.value = null;
   edits.value = changes;
   untouched.value = changes.length > 0 ? known : null;
   playing.value = false;
@@ -225,9 +231,12 @@ export function growWorld(
             grammar.value = g;
             behindTheScenes(run, growWritingSteps(r.value), (l) => {
               literacy.value = l;
-              if (changes.length > 0 && !known) {
-                behindTheScenes(run, simulateSteps(planWorld(next)), (w) => (untouched.value = w));
-              }
+              behindTheScenes(run, tellStorySteps(r.value, g, l), (parts) => {
+                story.value = parts;
+                if (changes.length > 0 && !known) {
+                  behindTheScenes(run, simulateSteps(planWorld(next)), (w) => (untouched.value = w));
+                }
+              });
             });
           });
           return;
@@ -289,9 +298,10 @@ const PACE = 10;
 
 let plays = 0;
 
-export function play(): void {
+/** Lets the years run, to the end or to a given step, at a pace in steps per second. */
+export function play(until = STEPS, pace = PACE): void {
   if (!world.value || playing.value) return;
-  if (time.value >= STEPS) time.value = 0;
+  if (time.value >= until) time.value = 0;
   playedFrom = step.value;
   playing.value = true;
   let last = performance.now();
@@ -301,14 +311,26 @@ export function play(): void {
   const ahead = lookAhead(world.value);
   const tick = (now: number) => {
     if (!playing.value || run !== running || turn !== plays) return;
-    const until = performance.now() + 4;
-    while (performance.now() < until && !ahead.next().done);
-    time.value = Math.min(STEPS, time.value + (Math.min(100, Math.max(0, now - last)) / 1000) * PACE);
+    const rest = performance.now() + 4;
+    while (performance.now() < rest && !ahead.next().done);
+    time.value = Math.min(until, time.value + (Math.min(100, Math.max(0, now - last)) / 1000) * pace);
     last = now;
-    if (time.value >= STEPS) playing.value = false;
+    if (time.value >= until) playing.value = false;
     else requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
+}
+
+/** Turns to a part of the story. The years between go by on the map, so that it can be seen happening. */
+export function storyTo(at: number): void {
+  const to = story.value?.[at]?.step ?? 0;
+  playing.value = false;
+  const p: Panel = { kind: 'story', at };
+  if (panel.value?.kind === 'story' || panel.value?.kind === 'welcome') replace(p);
+  else panels.value = [p];
+  const far = to - time.value;
+  if (far > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) play(to, Math.max(PACE, far / 2));
+  else time.value = to;
 }
 
 export function pause(): void {
@@ -326,8 +348,8 @@ const valid = (list: Panel[], w: World) =>
       !((p.kind === 'word' || p.kind === 'tale') && (p.place ?? 0) >= w.chronicles.length),
   );
 
-/** Reads a shared link: #w=seed&y=year&v=village, with &s=word slot or &t=line of the tale (0 for all of it). */
-export function openLink(hash: string): void {
+/** Reads a shared link: #w=seed&y=year&v=village, with &s=word slot &t=line of the tale (0 for all of it) or &p=part of the story. */
+export function openLink(hash: string, welcome = false): void {
   const q = new URLSearchParams(hash.replace(/^#/, ''));
   const int = (key: string, max: number): number | undefined => {
     const text = q.get(key);
@@ -342,6 +364,7 @@ export function openLink(hash: string): void {
   const s = int('s', NAME_SLOT - 1);
   const at = y === undefined ? undefined : Math.floor(y / STEP_YEARS);
   const t = int('t', TALE.length);
+  const part = int('p', 20);
   const list: Panel[] =
     t !== undefined
       ? [{ kind: 'tale', ...(v === undefined ? {} : { place: v }), ...(t > 0 ? { line: t - 1 } : {}) }]
@@ -349,9 +372,15 @@ export function openLink(hash: string): void {
       ? [v === undefined ? { kind: 'word', slot: s } : { kind: 'word', slot: s, place: v }]
       : v !== undefined
         ? [{ kind: 'village', id: v }]
-        : [];
+        : part !== undefined
+          ? [{ kind: 'story', at: part }]
+          : [];
   const changes = decodeEdits(q.get('e') ?? '');
-  const then = { step: at ?? (list.length ? STEPS : undefined), panels: list };
+  const then = {
+    step: at ?? (list.length ? STEPS : undefined),
+    // Someone new gets a word of welcome while the years go by.
+    panels: list.length === 0 && welcome ? [{ kind: 'welcome' } as const] : list,
+  };
   const shown = wanted === seed.value && encodeEdits(changes) === encodeEdits(edits.value);
   if (shown && world.value) show(world.value, then);
   else growWorld(wanted, { ...then, edits: changes });
@@ -365,6 +394,7 @@ export function linkFor(): string {
   const p = panel.value;
   if (edits.value.length > 0) q.set('e', encodeEdits(edits.value));
   q.set('y', String(step.value * STEP_YEARS));
+  if (p?.kind === 'story') q.set('p', String(p.at));
   if (p?.kind === 'village') q.set('v', String(p.id));
   if (p?.kind === 'tale') {
     q.set('t', String((p.line ?? -1) + 1));

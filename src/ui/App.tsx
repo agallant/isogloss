@@ -10,6 +10,7 @@ import { atPresent, pointAt, puzzleLens, puzzleScene } from './Puzzles.tsx';
 import { compare, finishSketch, sketchScene } from './WhatIf.tsx';
 import { finishWalk, pen, walkScene } from './Walk.tsx';
 import { toldAt } from './Tale.tsx';
+import { partNow } from './Story.tsx';
 import { Atlas, type Lens } from './atlas.ts';
 import { MapView } from './mapview.ts';
 import {
@@ -38,6 +39,8 @@ import {
   replace,
   seed,
   step,
+  story,
+  storyTo,
   time,
   world,
 } from './store.ts';
@@ -47,6 +50,9 @@ import { chartTheme, isDark } from './theme.ts';
 import { updateReady } from './update.ts';
 
 function lensFor(p: Panel | null): Lens {
+  const told = partNow()?.view;
+  // The map shows what the page about it would show.
+  if (told?.kind === 'word' || told?.kind === 'wave' || told?.kind === 'grammar' || told?.kind === 'writing') p = told;
   if (p?.kind === 'word' || p?.kind === 'walk') return { kind: 'word', slot: p.slot };
   if (p?.kind === 'wave') {
     const wave = world.value?.waves.find((w) => w.id === p.id);
@@ -64,6 +70,9 @@ function lensFor(p: Panel | null): Lens {
 }
 
 const selectedPlace = (p: Panel | null): number | null =>
+  p?.kind === 'story'
+    ? (partNow()?.places[0] ?? null)
+    :
   p?.kind === 'village'
     ? p.id
     : p?.kind === 'word' || p?.kind === 'writing' || p?.kind === 'grammar'
@@ -71,6 +80,11 @@ const selectedPlace = (p: Panel | null): number | null =>
       : p?.kind === 'tale' && world.value
         ? toldAt(p)
         : null;
+
+const marked = (): readonly number[] => {
+  const one = selectedPlace(panel.value);
+  return partNow()?.places ?? (one === null ? [] : [one]);
+};
 
 export function App() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -82,7 +96,8 @@ export function App() {
   useEffect(() => {
     ipaFirst.value = saved.peek().ipa;
     // Without a link, go back to where things were left.
-    openLink(location.hash || saved.peek().last);
+    const link = location.hash || saved.peek().last;
+    openLink(link, !link);
     const follow = () => {
       if (location.hash !== linkFor()) openLink(location.hash);
       // The address must always name what is on show, so that it can be copied.
@@ -129,7 +144,7 @@ export function App() {
         lens: lensFor(panel.peek()),
         time: time.peek(),
         palette: colours,
-        selected: selectedPlace(panel.peek()),
+        selected: marked(),
         ipa: ipaFirst.peek(),
         dark: isDark.peek(),
         edits: edits.peek(),
@@ -147,8 +162,7 @@ export function App() {
       // While a word or a letter is on the map, tapping compares villages instead of leaving it.
       if (p?.kind === 'word' || p?.kind === 'writing' || p?.kind === 'grammar' || p?.kind === 'tale') {
         replace({ ...p, place: hit });
-      }
-      else if (p?.kind === 'puzzle') pointAt(hit);
+      } else if (p?.kind === 'puzzle') pointAt(hit);
       else open({ kind: 'village', id: hit });
     };
 
@@ -189,7 +203,7 @@ export function App() {
       effect(() => {
         // Everything the picture depends on.
         void [world.value, time.value, languagesNow.value, ipaFirst.value, panel.value];
-        void [walkScene(), sketchScene(), edits.value, compare.value, changed.value, playing.value, puzzleScene(), puzzleLens(), drawing.value, literacy.value, grammar.value];
+        void [walkScene(), sketchScene(), edits.value, compare.value, changed.value, playing.value, puzzleScene(), puzzleLens(), drawing.value, literacy.value, grammar.value, story.value];
         map.background = chartTheme.value.sea;
         map.invalidate();
       }),
@@ -212,12 +226,15 @@ export function App() {
     observer.observe(canvas.current!);
     const watchPanel = effect(() => {
       const id = selectedPlace(panel.value);
+      const telling = panel.value?.kind === 'story';
       const v = id === null ? undefined : world.peek()?.places.villages[id];
       requestAnimationFrame(() => {
         if (side.current) observer.observe(side.current);
         // The panel has taken its space by now; only then is it known what it covers.
         measure();
-        if (v) map.reveal([v.x, v.y]);
+        // The story is about the whole island, so all of it stays in view.
+        if (telling) map.fit();
+        else if (v) map.reveal([v.x, v.y]);
       });
     });
     return () => {
@@ -240,6 +257,9 @@ export function App() {
         </p>
       </header>
       <nav class="corner" aria-label="App">
+        <button type="button" class="btn" disabled={!w} onClick={() => (p?.kind === 'story' ? closePanel() : storyTo(0))}>
+          Story
+        </button>
         <button type="button" class="btn" disabled={!w} onClick={() => go({ kind: 'world' })}>
           World
         </button>
@@ -328,6 +348,8 @@ function ScrollBody({ panel: p }: { panel: Panel }) {
 
 function mapLabel(p: Panel | null): string {
   if (!world.value) return 'Map of the island, still being drawn';
+  const told = partNow()?.view;
+  if (told && told.kind !== 'speech') p = told;
   const what =
     p?.kind === 'word' || p?.kind === 'walk'
       ? `how people say ${SLOTS[p.slot]!.gloss}`

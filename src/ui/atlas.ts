@@ -25,7 +25,8 @@ export interface Scene {
   lens: Lens;
   time: number;
   palette: Palette;
-  selected: number | null;
+  /** Villages to point out, the most important first. */
+  selected: readonly number[];
   ipa: boolean;
   dark: boolean;
   /** Villages to mark in addition, such as the stops on a walk. */
@@ -450,7 +451,7 @@ export class Atlas {
       ctx.stroke();
     }
     for (const id of scene.marked ?? []) ring(id, 5, 1.6);
-    if (selected !== null && chronicles[selected]!.founded <= step) ring(selected, 11, 3);
+    for (const v of selected) if (chronicles[v]!.founded <= step) ring(v, 11, 3);
     if (scene.hideNames) return;
 
     // Names of languages first: they matter most when the whole map is in view.
@@ -472,7 +473,7 @@ export class Atlas {
     if (lens.kind === 'writing') {
       // Each village shows how it writes the letter.
       const size = 21 * px;
-      for (const v of [...settled].sort((a, b) => Number(b.id === selected) - Number(a.id === selected))) {
+      for (const v of [...settled].sort((a, b) => Number(selected.includes(b.id)) - Number(selected.includes(a.id)))) {
         const page = pageAt(lens.literacy, v.id, step);
         if (!page) continue;
         const [x, y] = [v.x - size / 2, v.y - size - 6 * px];
@@ -492,7 +493,7 @@ export class Atlas {
     }
 
     const centres = new Set(lens.kind === 'speech' ? lens.languages.map((l) => l.centre) : origins);
-    const rank = (id: number) => (id === selected ? 0 : centres.has(id) ? 1 : 2);
+    const rank = (id: number) => (selected.includes(id) ? 0 : centres.has(id) ? 1 : 2);
     const order = [...settled].sort((a, b) => rank(a.id) - rank(b.id) || a.id - b.id);
     const words = lens.kind === 'word';
     const size = words ? 15 : 12.5;
@@ -510,7 +511,7 @@ export class Atlas {
         [v.x, v.y - (size * 0.55 + 7) * px],
         [v.x, v.y + (size * 0.55 + 7) * px],
       ];
-      const spot = spots.find(([x, y]) => v.id === selected || free(x - w / 2, y - h / 2, w, h));
+      const spot = spots.find(([x, y]) => selected.includes(v.id) || free(x - w / 2, y - h / 2, w, h));
       if (!spot) continue;
       boxes.push([spot[0] - w / 2, spot[1] - h / 2, w, h]);
       write(text, spot[0], spot[1], size, font, theme.ink);
